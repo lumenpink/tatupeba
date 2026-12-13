@@ -72,6 +72,16 @@ export function getConfig() {
     .map((d) => String(d).trim())
     .filter(Boolean);
 
+  // Destino WebDAV genérico (#23): liga quando WEBDAV_URL está definido.
+  // Com ele ativo, referencesDirs são caminhos no servidor, relativos à
+  // URL base. Credencial nunca é registrada em log.
+  const webdavUrl =
+    process.env.WEBDAV_URL || localEnv.WEBDAV_URL || userConfig.webdavUrl || '';
+  const webdavUsername =
+    process.env.WEBDAV_USERNAME || localEnv.WEBDAV_USERNAME || userConfig.webdavUsername || '';
+  const webdavPassword =
+    process.env.WEBDAV_PASSWORD || localEnv.WEBDAV_PASSWORD || userConfig.webdavPassword || '';
+
   return {
     userId,
     apiKey,
@@ -79,6 +89,9 @@ export function getConfig() {
     obsidianRefsDir: referencesDirs[0],
     referencesDirs,
     zoteroStorageDir,
+    webdavUrl,
+    webdavUsername,
+    webdavPassword,
     apiVersion: '3'
   };
 }

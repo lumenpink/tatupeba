@@ -1,5 +1,6 @@
 import { getConfig } from './config.js';
 import { writeAllNotes } from './markdown.js';
+import { resolveStorage } from './storage.js';
 import {
   fetchAllCollections,
   fetchAllItems,
@@ -27,6 +28,7 @@ export {
   writeAllNotes
 } from './markdown.js';
 export { startServer } from './server.js';
+export { createLocalStorage, createWebDavStorage, resolveStorage } from './storage.js';
 export {
   buildCollectionsHierarchy,
   fetchAllCollections,
@@ -41,6 +43,9 @@ export async function syncAll(customConfig = {}, onProgress = null) {
     config.referencesDirs = [config.obsidianRefsDir].filter(Boolean);
   }
   config.obsidianRefsDir = config.referencesDirs[0];
+  // Destino local ou WebDAV genérico (#23), resolvido uma vez por sync e
+  // compartilhado entre imagens de anotação e notas.
+  config.storage = resolveStorage(config);
 
   if (!config.userId || !config.apiKey) {
     throw new Error(
@@ -73,7 +78,9 @@ export async function syncAll(customConfig = {}, onProgress = null) {
   }
 
   // Contrato de referências v1: um MD por referência, sem .bib.
-  const resultado = await writeAllNotes(organized, config.referencesDirs, collectionsMap);
+  const resultado = await writeAllNotes(organized, config.referencesDirs, collectionsMap, {
+    storage: config.storage
+  });
 
   if (onProgress) {
     onProgress({

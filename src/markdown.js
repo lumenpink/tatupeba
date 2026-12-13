@@ -1,5 +1,4 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { CONFLITO_EDICAO, createLocalStorage } from './storage.js';
 
 // Contrato de referências bibliográficas v1 (docs/contrato-referencias-bibliograficas.md
 // no repo lumen/mandu, aprovado em 2026-12-13). Uma referência = um MD
@@ -786,39 +785,25 @@ export function generateLiteratureNote(
   return `${mergeFrontmatter(existing, fm)}\n${novoBody.replace(/^\n+/, '')}`;
 }
 
-// --- Escrita no cofre ------------------------------------------------------
+// --- Escrita no destino ----------------------------------------------------
+// O destino (pasta local ou WebDAV genérico) vem de src/storage.js (#23).
+// A varredura guarda o etag de cada nota: no WebDAV, a reescrita de nota
+// existente vai com If-Match e edição manual posterior à leitura vira
+// erro reportado, nunca sobrescrita silenciosa.
 
-async function listarMarkdown(dir) {
-  const encontrados = [];
-  let entradas;
-  try {
-    entradas = await fs.readdir(dir, { withFileTypes: true });
-  } catch {
-    return encontrados;
-  }
-  for (const entrada of entradas) {
-    const caminho = path.join(dir, entrada.name);
-    if (entrada.isDirectory()) {
-      if (entrada.name === 'attachments' || entrada.name.startsWith('.')) continue;
-      encontrados.push(...(await listarMarkdown(caminho)));
-    } else if (entrada.isFile() && entrada.name.endsWith('.md')) {
-      encontrados.push(caminho);
-    }
-  }
-  return encontrados;
-}
-
-export async function scanExistingNotes(dirs) {
+export async function scanExistingNotes(dirs, storage = createLocalStorage()) {
   const notas = [];
   for (const dir of dirs) {
-    for (const filePath of await listarMarkdown(dir)) {
-      const content = await fs.readFile(filePath, 'utf-8');
-      const { values } = parseFrontmatter(content);
+    for (const filePath of await storage.listMarkdown(dir)) {
+      const lida = await storage.readText(filePath);
+      if (!lida) continue;
+      const { values } = parseFrontmatter(lida.content);
       notas.push({
         filePath,
         dir,
-        stem: path.basename(filePath, '.md'),
-        content,
+        stem: storage.basename(filePath, '.md'),
+        content: lida.content,
+        etag: lida.etag,
         values
       });
     }
@@ -838,12 +823,13 @@ function ehReferencia(nota) {
 
 export async function writeAllNotes(organized, outputDirs, collectionsMap = {}, options = {}) {
   const agora = options.now || new Date();
+  const storage = options.storage || createLocalStorage();
   const dirs = (Array.isArray(outputDirs) ? outputDirs : [outputDirs]).filter(Boolean);
   if (dirs.length === 0) throw new Error('Nenhum diretório de referências configurado');
-  for (const dir of dirs) await fs.mkdir(dir, { recursive: true });
+  for (const dir of dirs) await storage.ensureDir(dir);
   const primario = dirs[0];
 
-  const existentes = await scanExistingNotes(dirs);
+  const existentes = await scanExistingNotes(dirs, storage);
   const porZoteroKey = new Map();
   const porCitekey = new Map();
   const ambiguas = new Set();
@@ -945,9 +931,9 @@ export async function writeAllNotes(organized, outputDirs, collectionsMap = {}, 
       previousCitekeys.add(existente.stem);
     }
 
-    const destinoDir = existente ? path.dirname(existente.filePath) : primario;
+    const destinoDir = existente ? storage.dirname(existente.filePath) : primario;
     const safeCitekey = citekey.replace(/[<>:"/\\|?*]/g, '_');
-    const filePath = path.join(destinoDir, `${safeCitekey}.md`);
+    const filePath = storage.join(destinoDir, `${safeCitekey}.md`);
 
     const ocupante = existentes.find(
       (n) => n.filePath === filePath && (!existente || n.filePath !== existente.filePath)
@@ -970,9 +956,27 @@ export async function writeAllNotes(organized, outputDirs, collectionsMap = {}, 
       now: agora
     });
 
-    await fs.writeFile(filePath, content, 'utf-8');
+    try {
+      // Mesmo caminho da nota lida: If-Match com o etag da leitura.
+      // Caminho novo (nota nova ou renomeação): criação condicional.
+      const condicao =
+        existente && existente.filePath === filePath
+          ? { ifMatch: existente.etag || undefined }
+          : { createOnly: true };
+      await storage.writeText(filePath, content, condicao);
+    } catch (err) {
+      if (err.code === CONFLITO_EDICAO) {
+        errors.push({
+          reason: 'conflito_edicao',
+          citekey,
+          message: `${err.message} (citekey ${citekey}); nota não sobrescrita`
+        });
+        continue;
+      }
+      throw err;
+    }
     if (existente && existente.filePath !== filePath) {
-      await fs.unlink(existente.filePath);
+      await storage.remove(existente.filePath);
       renamed.push({ from: existente.filePath, to: filePath, citekey });
     }
     notasTocadas.add(filePath);
@@ -998,7 +1002,19 @@ export async function writeAllNotes(organized, outputDirs, collectionsMap = {}, 
       modified: agora.toISOString()
     };
     const novo = `${mergeFrontmatter(nota.content, fm, { preserveOwned: true })}\n${body.replace(/^\n+/, '')}`;
-    await fs.writeFile(nota.filePath, novo, 'utf-8');
+    try {
+      await storage.writeText(nota.filePath, novo, { ifMatch: nota.etag || undefined });
+    } catch (err) {
+      if (err.code === CONFLITO_EDICAO) {
+        errors.push({
+          reason: 'conflito_edicao',
+          citekey: nota.values.citekey || nota.stem,
+          message: `${err.message}; órfã não marcada para não sobrescrever edição manual`
+        });
+        continue;
+      }
+      throw err;
+    }
     orphans.push({ filePath: nota.filePath, citekey: nota.values.citekey || nota.stem });
   }
 

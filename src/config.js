@@ -44,12 +44,6 @@ export function getConfig() {
     userConfig.obsidianRefsDir ||
     path.join(homeDir, 'obsidian', '03_referencia');
 
-  const joajuBibPath =
-    process.env.JOAJU_BIB_PATH ||
-    localEnv.JOAJU_BIB_PATH ||
-    userConfig.joajuBibPath ||
-    path.join(homeDir, 'src', 'joaju', 'data', 'referencias.bib');
-
   const serverToken =
     process.env.TATUPEBA_TOKEN || localEnv.TATUPEBA_TOKEN || userConfig.serverToken || '';
 
@@ -59,12 +53,31 @@ export function getConfig() {
     userConfig.zoteroStorageDir ||
     '/zotero_storage';
 
+  // Diretórios de referências: lista configurável (contrato, seção 3.1).
+  // O primeiro é o destino de notas novas; os demais são varridos para
+  // localizar notas existentes pela zotero_key.
+  const refsDirsBruto =
+    process.env.REFERENCES_DIRS ||
+    localEnv.REFERENCES_DIRS ||
+    process.env.OBSIDIAN_REFS_DIRS ||
+    localEnv.OBSIDIAN_REFS_DIRS ||
+    '';
+  const referencesDirs = (
+    Array.isArray(userConfig.referencesDirs) && userConfig.referencesDirs.length > 0
+      ? userConfig.referencesDirs
+      : refsDirsBruto
+        ? refsDirsBruto.split(path.delimiter)
+        : [obsidianRefsDir]
+  )
+    .map((d) => String(d).trim())
+    .filter(Boolean);
+
   return {
     userId,
     apiKey,
     serverToken,
-    obsidianRefsDir,
-    joajuBibPath,
+    obsidianRefsDir: referencesDirs[0],
+    referencesDirs,
     zoteroStorageDir,
     apiVersion: '3'
   };

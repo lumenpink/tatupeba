@@ -1,185 +1,215 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  buildReferenceFrontmatter,
   extractCitekey,
   formatAnnotations,
   formatAuthors,
-  formatBibliographicMeta,
   formatCollections,
   formatTags,
   generateLiteratureNote,
   getAnnotationSortKey,
+  parseFrontmatter,
   renderInkSvg
 } from '../src/markdown.js';
 
-describe('Markdown Generator', () => {
-  it('extrai citationKey nativo se disponível no objeto', () => {
-    const data = {
-      key: 'DEF123',
-      citationKey: 'moysesLadoEscuroDislexia2011'
-    };
-    assert.equal(extractCitekey(data), 'moysesLadoEscuroDislexia2011');
+const AGORA = new Date('2026-12-13T16:00:00Z');
+
+function referenciaBase() {
+  return {
+    key: 'ABCD1234',
+    version: 42,
+    itemType: 'book',
+    title: 'Educação popular e território',
+    creators: [
+      { creatorType: 'author', firstName: 'João Pedro', lastName: 'Silva' },
+      { creatorType: 'editor', firstName: 'Maria', lastName: 'Santos' },
+      { creatorType: 'translator', name: 'Coletivo Tradutor' },
+      { creatorType: 'contributor', firstName: 'Ana', lastName: 'Revisora' }
+    ],
+    date: '2024-03-01',
+    publisher: 'Editora Exemplo',
+    place: 'Florianópolis',
+    ISBN: '978-85-000-0000-0',
+    abstractNote: 'Resumo da obra.',
+    collections: ['COL1'],
+    tags: [{ tag: 'Educação Popular' }],
+    extra: 'Citation Key: silvaEducacaoPopular2024\nTex.totPages: 210',
+    campoDesconhecido: 'preservar'
+  };
+}
+
+describe('Contrato de referências v1 — geração', () => {
+  it('extrai citekey do Better BibTeX (nativo e campo extra)', () => {
+    assert.equal(extractCitekey({ citationKey: 'latour2012' }), 'latour2012');
+    assert.equal(
+      extractCitekey({ extra: 'Citation Key: latour2012\nOutra coisa: 123' }),
+      'latour2012'
+    );
   });
 
-  it('extrai citekey do Better BibTeX se disponível no campo extra', () => {
-    const data = {
-      key: 'DEF123',
-      extra: 'Citation Key: latour2012\nOutra coisa: 123'
-    };
-    assert.equal(extractCitekey(data), 'latour2012');
-  });
-
-  it('gera citekey no padrao Better BibTeX se nao houver Citation Key nem extra', () => {
+  it('item sem citekey retorna null, nunca chave inventada', () => {
     const data = {
       key: '4H65RQTM',
-      title:
-        'A relação da educação profissional e tecnológica com a universalização da educação básica',
+      title: 'A relação da educação profissional',
       date: '2007-09-01',
-      creators: [{ firstName: 'Gaudêncio', lastName: 'Frigotto' }]
+      creators: [{ creatorType: 'author', firstName: 'Gaudêncio', lastName: 'Frigotto' }]
     };
-    const citekey = extractCitekey(data);
-    assert.equal(citekey, 'frigottoRelacaoEducacaoProfissional2007');
-    assert.notEqual(citekey, '4H65RQTM');
+    assert.equal(extractCitekey(data), null);
+    assert.equal(extractCitekey({}), null);
+    assert.throws(() => generateLiteratureNote(data), /sem citekey do Better BibTeX/);
   });
 
-  it('gera citekey no padrao Better BibTeX para organizacao e sem data (nodate)', () => {
-    const data = {
-      key: 'ORG12345',
-      title: 'Diretrizes Curriculares Nacionais',
-      creators: [{ name: 'Ministério da Educação' }]
-    };
-    const citekey = extractCitekey(data);
-    assert.equal(citekey, 'ministerioDaEducacaoDiretrizesCurricularesNacionaisnodate');
+  it('autores estruturados por papel, com author_links derivado', () => {
+    const { authors, editors, translators, outros, authorLinks } = formatAuthors(
+      referenciaBase().creators
+    );
+    assert.deepEqual(authors, [{ family: 'Silva', given: 'João Pedro' }]);
+    assert.deepEqual(editors, [{ family: 'Santos', given: 'Maria' }]);
+    assert.deepEqual(translators, [{ literal: 'Coletivo Tradutor' }]);
+    assert.deepEqual(outros, [{ family: 'Revisora', given: 'Ana', role: 'contributor' }]);
+    assert.deepEqual(authorLinks, ['[[Silva, João Pedro]]', '[[Santos, Maria]]']);
   });
 
-  it('elimina acentos no autor e extrai ano de string complexa', () => {
-    const data = {
-      key: 'DURK1',
-      title: 'Da divisão do trabalho social',
-      date: 'c. 1893 (reimpressão)',
-      creators: [{ firstName: 'Émile', lastName: 'Durkheim' }]
-    };
-    assert.equal(extractCitekey(data), 'durkheimDivisaoTrabalhoSocial1893');
-  });
-
-  it('lida com titulo composto apenas por stopwords e sem autor', () => {
-    const data = {
-      key: 'ANON1',
-      title: 'O e A',
-      date: '2024'
-    };
-    assert.equal(extractCitekey(data), 'OEA2024');
-  });
-
-  it('retorna fallback seguro se item estiver vazio', () => {
-    assert.equal(extractCitekey({}), 'semChave');
-  });
-
-  it('formata lista de autores para links do Obsidian e YAML', () => {
-    const creators = [{ firstName: 'Bruno', lastName: 'Latour' }, { name: 'Comitê Invisível' }];
-    const { yaml, links } = formatAuthors(creators);
-    assert.ok(yaml.includes('- "[[Latour, Bruno]]"'));
-    assert.ok(yaml.includes('- "[[Comitê Invisível]]"'));
-    assert.equal(links, '[[Latour, Bruno]], [[Comitê Invisível]]');
-  });
-
-  it('formata anotações e grifos corretamente com callouts', () => {
-    const pdfs = [{ key: 'PDFKEY1' }];
-    const annotationsByPdf = {
-      PDFKEY1: [
-        {
-          annotationType: 'highlight',
-          annotationText: 'Texto grifado de grande relevância.',
-          annotationPageLabel: '42'
-        },
-        {
-          annotationComment: 'Minha observação crítica.',
-          annotationPageLabel: '42'
-        }
-      ]
-    };
-
-    const formatted = formatAnnotations(pdfs, annotationsByPdf);
-    assert.ok(formatted.includes('> [!quote] Grifo (p. 42)'));
-    assert.ok(formatted.includes('Texto grifado de grande relevância.'));
-    assert.ok(formatted.includes('> [!note] Minha Reflexão (p. 42)'));
-    assert.ok(formatted.includes('Minha observação crítica.'));
-  });
-
-  it('formata tags do Zotero com prefixo zot_ e sanitizacao', () => {
-    const rawTags = [
-      { tag: 'Educação Popular' },
-      { tag: 'Marxismo-Leninismo' },
-      { tag: 'crítica & prática' },
-      { tag: 'zot_ja_prefixada' }
-    ];
-    const formatted = formatTags(rawTags);
-    assert.deepEqual(formatted, [
-      'referencia_zotero',
-      'zot_educacao_popular',
-      'zot_marxismo_leninismo',
-      'zot_critica_pratica',
-      'zot_ja_prefixada'
+  it('frontmatter completo do contrato, desconhecido vai para zotero_extra', () => {
+    const fm = buildReferenceFrontmatter(referenciaBase(), {
+      collectionsMap: { COL1: 'Pesquisa/Educação' },
+      attachments: [
+        { key: 'WXYZ9876', filename: 'silva2024.pdf', contentType: 'application/pdf' }
+      ],
+      now: AGORA
+    });
+    assert.equal(fm.type, 'reference');
+    assert.equal(fm.referencia_contrato, 1);
+    assert.equal(fm.citekey, 'silvaEducacaoPopular2024');
+    assert.equal(fm.zotero_key, 'ABCD1234');
+    assert.equal(fm.zotero_version, 42);
+    assert.equal(fm.year, 2024);
+    assert.equal(fm.item_type, 'book');
+    assert.equal(fm.isbn, '978-85-000-0000-0');
+    assert.deepEqual(fm.collections, ['Pesquisa/Educação']);
+    assert.deepEqual(fm.tags, ['referencia_zotero', 'Educação Popular']);
+    assert.deepEqual(fm.attachments, [
+      { zotero_key: 'WXYZ9876', filename: 'silva2024.pdf', content_type: 'application/pdf' }
+    ]);
+    assert.equal(fm.modified, '2026-12-13T16:00:00.000Z');
+    assert.equal(fm.zotero_extra.campoDesconhecido, 'preservar');
+    assert.equal(fm.zotero_extra.extra, 'Tex.totPages: 210');
+    assert.deepEqual(fm.zotero_extra.creators, [
+      { family: 'Revisora', given: 'Ana', role: 'contributor' }
     ]);
   });
 
-  it('lida com tags nulas, vazias ou strings simples', () => {
-    assert.deepEqual(formatTags(null), ['referencia_zotero']);
-    assert.deepEqual(formatTags([]), ['referencia_zotero']);
-    assert.deepEqual(formatTags(['simples', '  ']), ['referencia_zotero', 'zot_simples']);
-  });
-
-  it('formata colecoes hierarquicas para o frontmatter YAML', () => {
-    const collectionsMap = {
-      COL1: 'Educação',
-      COL2: 'Educação/Ensino Médio'
-    };
-    const yaml = formatCollections(['COL1', 'COL2'], collectionsMap);
-    assert.ok(yaml.includes('\ncollections:\n'));
-    assert.ok(yaml.includes('  - "Educação"\n'));
-    assert.ok(yaml.includes('  - "Educação/Ensino Médio"\n'));
-  });
-
-  it('injeta colecoes e tags zot_ na nota de literatura completa', () => {
-    const ref = {
-      key: 'ITEM1',
-      title: 'Ciência em Ação',
-      date: '2000-01-01',
-      abstractNote: 'Um clássico dos estudos de ciência e tecnologia.',
-      extra: 'Citation Key: latour2000',
-      creators: [{ lastName: 'Latour', firstName: 'Bruno' }],
-      tags: [{ tag: 'Sociologia da Ciência' }],
-      collections: ['COL1']
-    };
-    const collectionsMap = { COL1: 'Estudos CTS' };
-
-    const note = generateLiteratureNote(ref, [], {}, collectionsMap);
-    assert.ok(note.includes('  - zot_sociologia_da_ciencia'));
-    assert.ok(note.includes('collections:\n  - "Estudos CTS"'));
-  });
-
-  it('formata metadados bibliograficos completos no YAML', () => {
-    const ref = {
-      itemType: 'journalArticle',
-      publicationTitle: 'Revista Educação em Questão',
-      volume: '52',
-      issue: '38',
-      pages: '61-80',
-      doi: '10.21680/1981-1802',
-      issn: '1981-1802',
-      url: 'https://periodicos.ufrn.br/educacaoemquestao/article/view/7956'
-    };
-    const yaml = formatBibliographicMeta(ref);
-    assert.ok(yaml.includes('item_type: journalArticle\n'));
-    assert.ok(yaml.includes('publication: "Revista Educação em Questão"\n'));
-    assert.ok(yaml.includes('volume: "52"\n'));
-    assert.ok(yaml.includes('issue: "38"\n'));
-    assert.ok(yaml.includes('pages: "61-80"\n'));
-    assert.ok(yaml.includes('doi: "10.21680/1981-1802"\n'));
-    assert.ok(yaml.includes('issn: "1981-1802"\n'));
-    assert.ok(
-      yaml.includes('url: "https://periodicos.ufrn.br/educacaoemquestao/article/view/7956"\n')
+  it('campo vazio é omitido, nunca emitido em branco', () => {
+    const fm = buildReferenceFrontmatter(
+      { key: 'K1', version: 1, itemType: 'book', title: 'X', extra: 'Citation Key: x2024' },
+      { now: AGORA }
     );
+    assert.ok(!('authors' in fm));
+    assert.ok(!('year' in fm));
+    assert.ok(!('publisher' in fm));
+    assert.ok(!('zotero_extra' in fm));
+  });
+
+  it('tags preservam o nome do Zotero e somam referencia_zotero', () => {
+    assert.deepEqual(formatTags([{ tag: 'Educação Popular' }, { tag: 'referencia_zotero' }]), [
+      'referencia_zotero',
+      'Educação Popular'
+    ]);
+    assert.deepEqual(formatTags(null), ['referencia_zotero']);
+  });
+
+  it('coleções viram caminhos Pai/Filho', () => {
+    assert.deepEqual(formatCollections(['COL1', 'COL2'], { COL1: 'Educação' }), [
+      'Educação',
+      'COL2'
+    ]);
+  });
+
+  it('nota nova segue o exemplo do contrato, com zonas geradas', () => {
+    const note = generateLiteratureNote(
+      referenciaBase(),
+      [{ key: 'WXYZ9876', filename: 'silva2024.pdf', contentType: 'application/pdf' }],
+      {
+        WXYZ9876: [
+          {
+            key: 'EFGH5678',
+            annotationType: 'highlight',
+            annotationText: 'O território não é cenário da prática educativa, é parte dela.',
+            annotationComment: 'Ligar com o capítulo 2.',
+            annotationPageLabel: '42',
+            annotationColor: '#ffd400',
+            annotationPosition: { pageIndex: 42 }
+          }
+        ]
+      },
+      { COL1: 'Pesquisa/Educação' },
+      { now: AGORA }
+    );
+    assert.ok(note.startsWith('---\ntype: "reference"\nreferencia_contrato: 1\n'));
+    assert.ok(note.includes('citekey: "silvaEducacaoPopular2024"'));
+    assert.ok(note.includes('authors:\n  - family: "Silva"\n    given: "João Pedro"'));
+    assert.ok(note.includes('author_links:\n  - "[[Silva, João Pedro]]"'));
+    assert.ok(note.includes('<!-- gerado:tatupeba:inicio id=resumo -->'));
+    assert.ok(note.includes('<!-- gerado:tatupeba:inicio id=extratos -->'));
+    assert.ok(
+      note.includes(
+        '> [!quote]+ Extrato · p. 42 · cor: amarelo · [abrir no PDF](zotero://open-pdf/library/items/WXYZ9876?page=43)'
+      )
+    );
+    assert.ok(note.includes('> O território não é cenário'));
+    assert.ok(note.includes('>\n> Ligar com o capítulo 2.'));
+    assert.ok(note.includes('\n^extrato-EFGH5678\n'));
+    assert.ok(note.includes('## Minhas notas'));
+    assert.ok(!note.includes('.bib'));
+  });
+
+  it('extrato multilinha, underline, text e note entram no mesmo bloco ancorado', () => {
+    const formatted = formatAnnotations(
+      [{ key: 'PDF1' }],
+      {
+        PDF1: [
+          {
+            key: 'ANN1',
+            annotationType: 'underline',
+            annotationText: 'linha um\nlinha dois',
+            annotationPageLabel: 'xii',
+            annotationPosition: { pageIndex: 11 }
+          },
+          {
+            key: 'ANN2',
+            annotationType: 'note',
+            annotationComment: 'só comentário',
+            annotationPosition: { pageIndex: 12 }
+          }
+        ]
+      },
+      { now: AGORA }
+    );
+    assert.ok(formatted.includes('> [!quote]+ Extrato · p. xii · [abrir no PDF](zotero://open-pdf/library/items/PDF1?page=12)'));
+    assert.ok(formatted.includes('> linha um\n> linha dois'));
+    assert.ok(formatted.includes('^extrato-ANN1'));
+    assert.ok(formatted.includes('> só comentário'));
+    assert.ok(formatted.includes('^extrato-ANN2'));
+  });
+
+  it('extrato sem página não inventa rótulo nem página no link', () => {
+    const formatted = formatAnnotations(
+      [{ key: 'PDF1' }],
+      { PDF1: [{ key: 'ANN1', annotationType: 'highlight', annotationText: 'texto' }] },
+      { now: AGORA }
+    );
+    assert.ok(formatted.includes('> [!quote]+ Extrato · [abrir no PDF](zotero://open-pdf/library/items/PDF1)'));
+  });
+
+  it('parseFrontmatter preserva campo desconhecido e lê listas', () => {
+    const { values, body } = parseFrontmatter(
+      '---\ncitekey: "abc2024"\ncitekeys_anteriores:\n  - "velha2020"\nmeu_campo: valor\n---\n\n# Título\n'
+    );
+    assert.equal(values.citekey, 'abc2024');
+    assert.deepEqual(values.citekeys_anteriores, ['velha2020']);
+    assert.equal(values.meu_campo, 'valor');
+    assert.ok(body.includes('# Título'));
   });
 
   it('renderiza tracos ink como elemento SVG vetorial', () => {
@@ -247,7 +277,7 @@ describe('Markdown Generator', () => {
       ]
     };
     const formatted = formatAnnotations(pdfs, annotationsByPdf);
-    assert.ok(formatted.includes('> [!quote] ✍️ Desenho Livre (p. 15)'));
+    assert.ok(formatted.includes('> [!quote]+ Extrato · p. 15 · cor: #0055ff'));
     assert.ok(formatted.includes('<svg'));
     assert.ok(formatted.includes('stroke="#0055ff"'));
     assert.ok(formatted.includes('zotero://open-pdf/library/items/PDFKEY1?page=15'));
@@ -260,17 +290,17 @@ describe('Markdown Generator', () => {
         {
           annotationType: 'image',
           annotationPageLabel: '8',
-          imageRelativePath: '01_zotero/attachments/VCUI8KDL.png'
+          imageRelativePath: 'attachments/VCUI8KDL.png'
         }
       ]
     };
     const formatted = formatAnnotations(pdfs, annotationsByPdf);
     assert.ok(
       formatted.includes(
-        '> [!quote] 📷 Imagem (p. 8) - [Ver no PDF](zotero://open-pdf/library/items/PDFKEY1?page=8)'
+        '> [!quote]+ Extrato · p. 8 · [abrir no PDF](zotero://open-pdf/library/items/PDFKEY1?page=8)'
       )
     );
-    assert.ok(formatted.includes('> ![[01_zotero/attachments/VCUI8KDL.png]]'));
+    assert.ok(formatted.includes('> ![[attachments/VCUI8KDL.png]]'));
     assert.ok(!formatted.includes('*Legenda: Imagem'));
   });
 
@@ -282,17 +312,17 @@ describe('Markdown Generator', () => {
           key: 'RS2MP6LJ',
           annotationType: 'ink',
           annotationPageLabel: '138',
-          imageRelativePath: '01_zotero/attachments/RS2MP6LJ.svg'
+          imageRelativePath: 'attachments/RS2MP6LJ.svg'
         }
       ]
     };
     const formatted = formatAnnotations(pdfs, annotationsByPdf);
     assert.ok(
       formatted.includes(
-        '> [!quote] ✍️ Desenho Livre (p. 138) - [Ver no PDF](zotero://open-pdf/library/items/PDFKEY1?page=138)'
+        '> [!quote]+ Extrato · p. 138 · [abrir no PDF](zotero://open-pdf/library/items/PDFKEY1?page=138)'
       )
     );
-    assert.ok(formatted.includes('> ![[01_zotero/attachments/RS2MP6LJ.svg]]'));
+    assert.ok(formatted.includes('> ![[attachments/RS2MP6LJ.svg]]'));
     assert.ok(!formatted.includes('<svg'));
   });
 
@@ -386,4 +416,5 @@ describe('Markdown Generator', () => {
       assert.ok(svg.includes('d="M 0 150 L 0 50"'));
     });
   });
+
 });

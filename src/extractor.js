@@ -291,7 +291,7 @@ export async function processAnnotationImage(ann, allInks = [], options = {}) {
       targetPath
     ]);
 
-    return `01_zotero/attachments/${fileName}`;
+    return `attachments/${fileName}`;
   } catch {
     return null;
   } finally {
@@ -300,7 +300,7 @@ export async function processAnnotationImage(ann, allInks = [], options = {}) {
 }
 
 /**
- * Persiste uma anotação do tipo 'ink' como arquivo .svg standalone em 01_zotero/attachments.
+ * Persiste uma anotação do tipo 'ink' como arquivo .svg standalone em attachments.
  *
  * @param {object} ann
  * @param {string} outputDir
@@ -316,5 +316,5 @@ export async function saveInkAsSvg(ann, outputDir) {
   const filePath = path.join(outputDir, fileName);
   await fs.writeFile(filePath, svg, 'utf-8');
 
-  return `01_zotero/attachments/${fileName}`;
+  return `attachments/${fileName}`;
 }

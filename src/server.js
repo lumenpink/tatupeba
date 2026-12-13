@@ -1,5 +1,4 @@
 import http from 'node:http';
-import { syncBibTeX } from './bibtex.js';
 import { getConfig } from './config.js';
 import { syncAll } from './index.js';
 
@@ -48,8 +47,7 @@ export function startServer(options = {}) {
           status: 'ok',
           syncing: isSyncing,
           userId: config.userId ? 'ok' : 'missing',
-          obsidianRefsDir: config.obsidianRefsDir,
-          joajuBibPath: config.joajuBibPath
+          referencesDirs: config.referencesDirs || [config.obsidianRefsDir]
         })
       );
       return;
@@ -66,26 +64,12 @@ export function startServer(options = {}) {
       try {
         const summary = await syncAll(config);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: true, summary }));
+        res.end(JSON.stringify({ ok: summary.errors.length === 0, summary }));
       } catch (err) {
         res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ ok: false, error: err.message }));
       } finally {
         isSyncing = false;
-      }
-      return;
-    }
-
-    if (pathname === '/bib' && (req.method === 'POST' || req.method === 'GET')) {
-      try {
-        const result = await syncBibTeX(config);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(
-          JSON.stringify({ ok: true, count: result.count, joajuBibPath: config.joajuBibPath })
-        );
-      } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: false, error: err.message }));
       }
       return;
     }
@@ -97,7 +81,7 @@ export function startServer(options = {}) {
   server.listen(port, host, () => {
     if (!options.silent) {
       console.log(`🐾 [Tatupeba HTTP] Escutando em http://${host}:${port}`);
-      console.log('   Endpoints: /status, /sync, /bib');
+      console.log('   Endpoints: /status, /sync');
     }
   });
 

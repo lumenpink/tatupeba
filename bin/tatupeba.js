@@ -4,9 +4,10 @@ import { getConfig } from '../src/config.js';
 import { syncAll } from '../src/index.js';
 import { writeAllNotes } from '../src/markdown.js';
 import { startServer } from '../src/server.js';
+import { FALLBACK_VERSION, readCanonicalVersion } from '../src/version.js';
 import { fetchAllCollections, fetchAllItems, organizeEntities } from '../src/zotero.js';
 
-const VERSION = '0.1.0-dev.1';
+const VERSION = readCanonicalVersion() ?? FALLBACK_VERSION;
 
 function showHelp() {
   console.log(`
@@ -79,7 +80,12 @@ async function main() {
   }
 
   if (command === 'version') {
-    console.log(`tatupeba v${VERSION}`);
+    // Contrato do #8: stdout é exatamente o conteúdo limpo do VERSION.
+    const canonical = readCanonicalVersion();
+    if (canonical === null) {
+      console.error('⚠ Arquivo VERSION não encontrado; exibindo versão de fallback.');
+    }
+    console.log(canonical ?? FALLBACK_VERSION);
     process.exit(0);
   }
 

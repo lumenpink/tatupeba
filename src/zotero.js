@@ -1,6 +1,9 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { processAnnotationImage, saveInkAsSvg } from './extractor.js';
+import { renderInkSvg } from './markdown.js';
+import { createLocalStorage } from './storage.js';
 
 const RETRY_MAX = 3;
 const RETRY_BASE_DELAY_MS = 1000;
@@ -100,8 +103,12 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
     return;
   }
 
-  const attachDir = path.join(config.obsidianRefsDir, 'attachments');
-  await fs.mkdir(attachDir, { recursive: true });
+  // Destino das imagens: pasta local ou WebDAV genérico (#23). A extração
+  // de recortes (spec-15) é local por natureza; no WebDAV ela roda em
+  // diretório temporário e só o PNG final é enviado ao destino.
+  const storage = config.storage || createLocalStorage();
+  const attachDir = storage.join(config.obsidianRefsDir, 'attachments');
+  await storage.ensureDir(attachDir);
 
   const headers = {
     'Zotero-API-Version': config.apiVersion || '3',
@@ -111,18 +118,10 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
   for (const ann of annotations) {
     if (ann.annotationType === 'ink') {
       const fileName = `${ann.key}.svg`;
-      const localPath = path.join(attachDir, fileName);
+      const destPath = storage.join(attachDir, fileName);
       const relPath = `attachments/${fileName}`;
 
-      let exists = false;
-      try {
-        await fs.access(localPath);
-        exists = true;
-      } catch {
-        exists = false;
-      }
-
-      if (exists) {
+      if (await storage.exists(destPath)) {
         ann.imageRelativePath = relPath;
         continue;
       }
@@ -131,9 +130,17 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
         if (onProgress) {
           onProgress({ action: 'save_ink_svg', key: ann.key });
         }
-        const savedRelPath = await saveInkAsSvg(ann, attachDir);
-        if (savedRelPath) {
-          ann.imageRelativePath = savedRelPath;
+        if (storage.kind === 'webdav') {
+          const svg = renderInkSvg(ann);
+          if (svg) {
+            await storage.writeText(destPath, svg);
+            ann.imageRelativePath = relPath;
+          }
+        } else {
+          const savedRelPath = await saveInkAsSvg(ann, attachDir);
+          if (savedRelPath) {
+            ann.imageRelativePath = savedRelPath;
+          }
         }
       } catch (err) {
         if (onProgress) {
@@ -146,35 +153,39 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
     if (ann.annotationType !== 'image') continue;
 
     const fileName = `${ann.key}.png`;
-    const localPath = path.join(attachDir, fileName);
+    const destPath = storage.join(attachDir, fileName);
     const relPath = `attachments/${fileName}`;
 
-    let exists = false;
-    try {
-      await fs.access(localPath);
-      exists = true;
-    } catch {
-      exists = false;
-    }
-
-    if (exists) {
+    if (await storage.exists(destPath)) {
       ann.imageRelativePath = relPath;
       continue;
     }
 
-    // 1. Tenta extrair diretamente do volume WebDAV com sobreposição de inks
+    // 1. Tenta extrair diretamente do volume do Zotero com sobreposição de inks
     const storageDir = config.zoteroStorageDir || process.env.ZOTERO_STORAGE_DIR;
     if (storageDir) {
+      let tmpDir = null;
       try {
         if (onProgress) {
           onProgress({ action: 'extract_annotation_image', key: ann.key });
         }
+        const outputDir =
+          storage.kind === 'webdav'
+            ? await fs.mkdtemp(path.join(os.tmpdir(), 'tatupeba-webdav-')).then((d) => {
+                tmpDir = d;
+                return d;
+              })
+            : attachDir;
         const extractedRelPath = await processAnnotationImage(ann, annotations, {
           storageDir,
-          outputDir: attachDir,
+          outputDir,
           dpi: 150
         });
         if (extractedRelPath) {
+          if (storage.kind === 'webdav') {
+            const bytes = await fs.readFile(path.join(outputDir, fileName));
+            await storage.writeBinary(destPath, bytes);
+          }
           ann.imageRelativePath = extractedRelPath;
           continue;
         }
@@ -182,6 +193,8 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
         if (onProgress) {
           onProgress({ action: 'annotation_extract_warn', key: ann.key, message: err.message });
         }
+      } finally {
+        if (tmpDir) await fs.rm(tmpDir, { recursive: true, force: true });
       }
     }
 
@@ -194,7 +207,7 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
       const res = await fetchWithRetry(url, { headers });
       if (res.ok) {
         const buffer = await res.arrayBuffer();
-        await fs.writeFile(localPath, Buffer.from(buffer));
+        await storage.writeBinary(destPath, Buffer.from(buffer));
         ann.imageRelativePath = relPath;
       }
     } catch (err) {

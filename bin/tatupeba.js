@@ -4,6 +4,7 @@ import { getConfig } from '../src/config.js';
 import { syncAll } from '../src/index.js';
 import { writeAllNotes } from '../src/markdown.js';
 import { startServer } from '../src/server.js';
+import { resolveStorage } from '../src/storage.js';
 import { FALLBACK_VERSION, readCanonicalVersion } from '../src/version.js';
 import { fetchAllCollections, fetchAllItems, organizeEntities } from '../src/zotero.js';
 
@@ -129,7 +130,9 @@ async function main() {
         // Coleções são enriquecimento; sem elas a nota sai sem o campo.
       }
       const organized = organizeEntities(items);
-      const resultado = await writeAllNotes(organized, config.referencesDirs, collectionsMap);
+      const resultado = await writeAllNotes(organized, config.referencesDirs, collectionsMap, {
+        storage: resolveStorage(config)
+      });
       console.log(
         `✔ ${resultado.written.length} notas Markdown salvas em: ${config.referencesDirs[0]}`
       );

@@ -82,7 +82,7 @@ describe('Zotero Entity Organizer', () => {
       ];
 
       // Cria previamente para testar cache
-      const attachDir = path.join(tmpDir, '01_zotero', 'attachments');
+      const attachDir = path.join(tmpDir, 'attachments');
       await fs.mkdir(attachDir, { recursive: true });
       await fs.writeFile(path.join(attachDir, 'IMG1.png'), 'fake-png-data');
 
@@ -93,7 +93,7 @@ describe('Zotero Entity Organizer', () => {
       };
 
       await syncAnnotationImages(annotations, config);
-      assert.equal(annotations[0].imageRelativePath, '01_zotero/attachments/IMG1.png');
+      assert.equal(annotations[0].imageRelativePath, 'attachments/IMG1.png');
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }

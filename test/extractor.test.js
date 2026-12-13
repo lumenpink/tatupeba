@@ -98,7 +98,7 @@ describe('PDF Annotation Image Extractor', () => {
   });
 
   describe('saveInkAsSvg', () => {
-    it('persiste anotação ink como arquivo .svg standalone em 01_zotero/attachments', async () => {
+    it('persiste anotação ink como arquivo .svg standalone em attachments', async () => {
       const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'tatupeba-ink-test-'));
       const ann = {
         key: 'INK123',
@@ -110,7 +110,7 @@ describe('PDF Annotation Image Extractor', () => {
       };
 
       const relPath = await saveInkAsSvg(ann, tmpDir);
-      assert.equal(relPath, '01_zotero/attachments/INK123.svg');
+      assert.equal(relPath, 'attachments/INK123.svg');
 
       const savedContent = await fs.readFile(path.join(tmpDir, 'INK123.svg'), 'utf-8');
       assert.ok(savedContent.includes('<svg'));

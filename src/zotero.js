@@ -100,7 +100,7 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
     return;
   }
 
-  const attachDir = path.join(config.obsidianRefsDir, '01_zotero', 'attachments');
+  const attachDir = path.join(config.obsidianRefsDir, 'attachments');
   await fs.mkdir(attachDir, { recursive: true });
 
   const headers = {
@@ -112,7 +112,7 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
     if (ann.annotationType === 'ink') {
       const fileName = `${ann.key}.svg`;
       const localPath = path.join(attachDir, fileName);
-      const relPath = `01_zotero/attachments/${fileName}`;
+      const relPath = `attachments/${fileName}`;
 
       let exists = false;
       try {
@@ -147,7 +147,7 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
 
     const fileName = `${ann.key}.png`;
     const localPath = path.join(attachDir, fileName);
-    const relPath = `01_zotero/attachments/${fileName}`;
+    const relPath = `attachments/${fileName}`;
 
     let exists = false;
     try {
@@ -239,38 +239,6 @@ export async function fetchAllItems(config, onProgress) {
   return allData;
 }
 
-export async function fetchBibTeX(config, onProgress) {
-  const { userId, apiKey, apiVersion = '3' } = config;
-  const headers = {
-    'Zotero-API-Version': apiVersion,
-    Authorization: `Bearer ${apiKey}`
-  };
-
-  let fullBib = '';
-  let start = 0;
-  const limit = 100;
-  let hasMore = true;
-
-  while (hasMore) {
-    const url = `https://api.zotero.org/users/${userId}/items?format=bibtex&limit=${limit}&start=${start}`;
-    if (onProgress) {
-      onProgress({ action: 'fetch_bibtex', start, limit });
-    }
-    const res = await fetchWithRetry(url, { headers });
-    const chunk = await res.text();
-    fullBib += chunk;
-
-    const linkHeader = res.headers.get('link');
-    if (linkHeader?.includes('rel="next"')) {
-      start += limit;
-    } else {
-      hasMore = false;
-    }
-  }
-
-  return fullBib;
-}
-
 export function organizeEntities(items) {
   const references = [];
   const attachments = [];
@@ -288,9 +256,14 @@ export function organizeEntities(items) {
   }
 
   const pdfsByReference = {};
+  const attachmentsByReference = {};
   for (const att of attachments) {
     const parentKey = att.parentItem;
     if (!parentKey) continue;
+    if (!attachmentsByReference[parentKey]) {
+      attachmentsByReference[parentKey] = [];
+    }
+    attachmentsByReference[parentKey].push(att);
     if (!pdfsByReference[parentKey]) {
       pdfsByReference[parentKey] = [];
     }
@@ -312,6 +285,7 @@ export function organizeEntities(items) {
     attachments,
     annotations,
     pdfsByReference,
+    attachmentsByReference,
     annotationsByPdf
   };
 }

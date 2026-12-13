@@ -1,40 +1,38 @@
 #!/usr/bin/env node
 
-import { syncBibTeX } from '../src/bibtex.js';
 import { getConfig } from '../src/config.js';
 import { syncAll } from '../src/index.js';
 import { writeAllNotes } from '../src/markdown.js';
 import { startServer } from '../src/server.js';
-import { fetchAllItems, organizeEntities } from '../src/zotero.js';
+import { fetchAllCollections, fetchAllItems, organizeEntities } from '../src/zotero.js';
 
 const VERSION = '0.1.0-dev.1';
 
 function showHelp() {
   console.log(`
-🐾 Tatupeba v${VERSION} - Extrator e Sincronizador Zotero -> Obsidian + Joaju
+🐾 Tatupeba v${VERSION} - Extrator e Sincronizador Zotero -> notas Markdown de referência
 "Assim se constrói."
 
 Uso:
   tatupeba [comando] [opções]
 
 Comandos:
-  sync          Sincronização completa (notas Markdown no Obsidian + BibTeX no Joaju)
-  bib           Sincroniza apenas o arquivo BibTeX (rápido)
-  notes         Sincroniza apenas as notas de literatura Markdown
+  sync          Sincronização completa (notas Markdown no formato do contrato v1)
+  notes         Sincroniza apenas as notas de referência Markdown
   serve         Inicia micro-servidor HTTP para gatilhos remotos (Obsidian/Mobile)
   status        Verifica credenciais e caminhos configurados
   help, -h      Exibe esta ajuda
   version, -v   Exibe a versão do Tatupeba
 
 Opções:
-  --obsidian <dir>    Caminho customizado do diretório de referências do Obsidian
-  --bib <arquivo>     Caminho customizado do arquivo referencias.bib do Joaju
+  --refs <dir>        Diretório de referências (pode repetir; o primeiro recebe notas novas)
+  --obsidian <dir>    Alias de --refs
   --port <num>        Porta para o comando serve (padrão: 3001)
   --verbose           Modo detalhado de logs
 
 Exemplos:
   tatupeba sync
-  tatupeba bib
+  tatupeba notes --refs ~/obsidian/03_referencia --refs ~/obsidian/00_autor
   tatupeba serve --port 3001
   tatupeba status
 `);
@@ -42,10 +40,7 @@ Exemplos:
 
 function parseArgs() {
   const args = process.argv.slice(2);
-  const parsed = {
-    command: 'sync',
-    options: {}
-  };
+  const parsed = { command: 'sync', options: {} };
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -53,18 +48,11 @@ function parseArgs() {
       parsed.command = 'help';
     } else if (arg === '-v' || arg === '--version' || arg === 'version') {
       parsed.command = 'version';
-    } else if (
-      arg === 'sync' ||
-      arg === 'bib' ||
-      arg === 'notes' ||
-      arg === 'serve' ||
-      arg === 'status'
-    ) {
+    } else if (arg === 'sync' || arg === 'notes' || arg === 'serve' || arg === 'status') {
       parsed.command = arg;
-    } else if (arg === '--obsidian' && args[i + 1]) {
-      parsed.options.obsidianRefsDir = args[++i];
-    } else if (arg === '--bib' && args[i + 1]) {
-      parsed.options.joajuBibPath = args[++i];
+    } else if ((arg === '--refs' || arg === '--obsidian') && args[i + 1]) {
+      parsed.options.referencesDirs = parsed.options.referencesDirs || [];
+      parsed.options.referencesDirs.push(args[++i]);
     } else if (arg === '--port' && args[i + 1]) {
       parsed.options.port = Number.parseInt(args[++i], 10);
     } else if (arg === '--verbose') {
@@ -73,6 +61,13 @@ function parseArgs() {
   }
 
   return parsed;
+}
+
+function relatarErros(errors) {
+  for (const erro of errors || []) {
+    console.error(`  ⚠ ${erro.message}`);
+  }
+  return (errors || []).length > 0;
 }
 
 async function main() {
@@ -89,6 +84,9 @@ async function main() {
   }
 
   const config = { ...getConfig(), ...options };
+  if (options.referencesDirs) {
+    config.obsidianRefsDir = options.referencesDirs[0];
+  }
 
   if (command === 'status') {
     console.log('🐾 [Tatupeba] Diagnóstico de Configuração:');
@@ -96,8 +94,7 @@ async function main() {
       `  - Zotero User ID : ${config.userId ? `Configurado (${config.userId})` : '❌ Ausente'}`
     );
     console.log(`  - Zotero API Key : ${config.apiKey ? 'Configurado (oculto)' : '❌ Ausente'}`);
-    console.log(`  - Destino Obsidian: ${config.obsidianRefsDir}`);
-    console.log(`  - Destino Joaju   : ${config.joajuBibPath}`);
+    console.log(`  - Referências    : ${(config.referencesDirs || []).join(', ')}`);
     process.exit(0);
   }
 
@@ -109,52 +106,48 @@ async function main() {
   console.log('🐾 [Tatupeba] Iniciando sincronização...');
 
   try {
-    if (command === 'bib') {
-      console.log('📚 Sincronizando apenas BibTeX com o Zotero...');
-      const result = await syncBibTeX(config, (ev) => {
-        if (ev.action === 'fetch_bibtex') {
-          process.stdout.write(`  ⏳ Baixando registros BibTeX (offset: ${ev.start})...\r`);
-        }
-      });
-      console.log(`\n✔ BibTeX sincronizado com sucesso! (${result.count} entradas exportadas)`);
-      console.log(`  → Joaju: ${config.joajuBibPath}`);
-      return;
-    }
-
     if (command === 'notes') {
-      console.log('📝 Sincronizando apenas notas de literatura Markdown...');
+      console.log('📝 Sincronizando notas de referência Markdown...');
       const items = await fetchAllItems(config, (ev) => {
         if (ev.action === 'fetch_items') {
           process.stdout.write(
-            `  ⏳ Baixando itens da biblioteca (coletados: ${ev.totalFetched})...\r`
+            `  ⏳ Baixando itens da biblioteca (coletados: ${ev.totalFetched})...\\r`
           );
         }
       });
-      console.log(`\n  📦 ${items.length} itens recebidos da API.`);
+      console.log(`\\n  📦 ${items.length} itens recebidos da API.`);
+      let collectionsMap = {};
+      try {
+        collectionsMap = await fetchAllCollections(config);
+      } catch {
+        // Coleções são enriquecimento; sem elas a nota sai sem o campo.
+      }
       const organized = organizeEntities(items);
-      const notes = await writeAllNotes(organized, config.obsidianRefsDir);
-      console.log(`✔ ${notes.length} notas Markdown salvas em: ${config.obsidianRefsDir}`);
+      const resultado = await writeAllNotes(organized, config.referencesDirs, collectionsMap);
+      console.log(
+        `✔ ${resultado.written.length} notas Markdown salvas em: ${config.referencesDirs[0]}`
+      );
+      if (relatarErros(resultado.errors)) process.exit(1);
       return;
     }
 
-    // Default: syncAll
     const summary = await syncAll(config, (ev) => {
       if (ev.action === 'fetch_items') {
-        process.stdout.write(`  ⏳ Baixando acervo Zotero (coletados: ${ev.totalFetched})...\r`);
+        process.stdout.write(`  ⏳ Baixando acervo Zotero (coletados: ${ev.totalFetched})...\\r`);
       } else if (ev.action === 'notes_written') {
-        console.log(`\n  📝 ${ev.totalNotes} notas de literatura escritas em ${ev.obsidianDir}`);
-      } else if (ev.action === 'fetch_bibtex') {
-        process.stdout.write(`  ⏳ Baixando BibTeX (offset: ${ev.start})...\r`);
+        console.log(`\\n  📝 ${ev.totalNotes} notas de referência escritas em ${ev.obsidianDir}`);
       }
     });
 
-    console.log('\n✔ Sincronização concluída com sucesso!');
+    console.log('\n✔ Sincronização concluída!');
     console.log(`  - Total de Itens Zotero: ${summary.totalItems}`);
     console.log(`  - Referências: ${summary.references}`);
-    console.log(`  - Anexos (PDFs): ${summary.attachments}`);
+    console.log(`  - Anexos: ${summary.attachments}`);
     console.log(`  - Grifos/Anotações: ${summary.annotations}`);
-    console.log(`  - Notas no Obsidian: ${summary.notesWritten} notas geradas`);
-    console.log(`  - Entradas BibTeX: ${summary.bibEntries} salvas em ${summary.joajuBibPath}`);
+    console.log(`  - Notas escritas: ${summary.notesWritten}`);
+    console.log(`  - Renomeadas: ${summary.renamed.length}`);
+    console.log(`  - Órfãs marcadas: ${summary.orphans.length}`);
+    if (relatarErros(summary.errors)) process.exit(1);
   } catch (err) {
     console.error(`\n❌ Falha na execução do Tatupeba: ${err.message}`);
     process.exit(1);

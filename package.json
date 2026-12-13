@@ -1,7 +1,7 @@
 {
   "name": "tatupeba",
   "version": "0.1.0-dev.88+20261124.85d3b1f",
-  "description": "Extrator e sincronizador do acervo Zotero para Obsidian e Joaju",
+  "description": "Extrator e sincronizador do acervo Zotero para notas Markdown de referência (contrato v1)",
   "type": "module",
   "main": "src/index.js",
   "bin": {
@@ -10,7 +10,6 @@
   "scripts": {
     "start": "node bin/tatupeba.js sync",
     "sync": "node bin/tatupeba.js sync",
-    "bib": "node bin/tatupeba.js bib",
     "notes": "node bin/tatupeba.js notes",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

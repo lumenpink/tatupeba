@@ -4,7 +4,7 @@
 
 Extrator e sincronizador contínuo do acervo Zotero para o cofre Obsidian e para o compilador acadêmico Joaju.
 
-O **Tatupeba** escava o acervo do Zotero (via API v3), extrai referências bibliográficas com chaves Better BibTeX, puxa anotações e grifos de leitura em PDFs, gera notas de literatura Markdown com metadados relacionais e mantém o arquivo `referencias.bib` do Joaju sincronizado para compilação acadêmica direta.
+O **Tatupeba** escava o acervo do Zotero (via API v3), extrai referências bibliográficas com chaves Better BibTeX, puxa anotações e grifos de leitura em PDFs e gera uma nota Markdown por referência no formato do contrato de referências bibliográficas v1 (documento no repo `lumen/mandu`, `docs/contrato-referencias-bibliograficas.md`): frontmatter completo, extratos ancorados, zonas geradas que preservam a edição manual e nenhum arquivo `.bib`.
 
 ---
 
@@ -23,14 +23,11 @@ Este projeto adota a norma **[GOST](https://codeberg.org/lumenpink/gost)** (Gosp
 ### 1. Linha de Comando (CLI)
 
 ```bash
-# Sincronização completa (notas no Obsidian + BibTeX no Joaju)
+# Sincronização completa das notas de referência
 tatupeba sync
 
-# Sincronização rápida apenas do arquivo BibTeX
-tatupeba bib
-
 # Sincronização apenas das notas Markdown
-tatupeba notes
+tatupeba notes --refs ~/obsidian/03_referencia --refs ~/obsidian/00_autor
 
 # Iniciar servidor HTTP para gatilhos remotos (Obsidian / Mobile)
 tatupeba serve --port 3001

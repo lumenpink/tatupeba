@@ -129,9 +129,7 @@ function criadorEstruturado(creator) {
 
 function nomeParaLink(estruturado) {
   if (estruturado.literal) return estruturado.literal;
-  return estruturado.given
-    ? `${estruturado.family}, ${estruturado.given}`
-    : estruturado.family;
+  return estruturado.given ? `${estruturado.family}, ${estruturado.given}` : estruturado.family;
 }
 
 export function formatAuthors(creators = []) {
@@ -188,14 +186,11 @@ export function buildReferenceFrontmatter(reference, options = {}) {
   const citekey = extractCitekey(reference);
   if (!citekey) {
     throw new Error(
-      `Item do Zotero sem citekey do Better BibTeX (zotero_key=${reference?.key || '?'}): ` +
-        'erro de sincronização, chave não inventada'
+      `Item do Zotero sem citekey do Better BibTeX (zotero_key=${reference?.key || '?'}): erro de sincronização, chave não inventada`
     );
   }
 
-  const { authors, editors, translators, outros, authorLinks } = formatAuthors(
-    reference.creators
-  );
+  const { authors, editors, translators, outros, authorLinks } = formatAuthors(reference.creators);
   const anoMatch = texto(reference.date)?.match(/\b(\d{4})\b/);
   const attachments = (options.attachments || [])
     .map((att) => {
@@ -234,7 +229,10 @@ export function buildReferenceFrontmatter(reference, options = {}) {
   por('type', 'reference');
   por('referencia_contrato', CONTRATO_VERSAO);
   por('citekey', citekey);
-  por('citekeys_anteriores', [...new Set(options.previousCitekeys || [])].filter((c) => c !== citekey));
+  por(
+    'citekeys_anteriores',
+    [...new Set(options.previousCitekeys || [])].filter((c) => c !== citekey)
+  );
   por('zotero_key', reference.key);
   por('zotero_version', reference.version);
   por('title', texto(reference.title));
@@ -293,7 +291,9 @@ function yamlLinhas(chave, valor, nivel = 0) {
         entradas.forEach(([k, v], i) => {
           const prefixo = i === 0 ? `${ind}  - ` : `${ind}    `;
           if (v !== null && typeof v === 'object') {
-            linhas.push(...yamlLinhas(k, v, nivel + 2).map((l, j) => (j === 0 ? prefixo + l.trimStart() : l)));
+            linhas.push(
+              ...yamlLinhas(k, v, nivel + 2).map((l, j) => (j === 0 ? prefixo + l.trimStart() : l))
+            );
           } else {
             linhas.push(`${prefixo}${k}: ${yamlEscalar(v)}`);
           }
@@ -566,7 +566,6 @@ export function getAnnotationSortKey(ann) {
   return { pageIndex, topY, leftX };
 }
 
-
 // --- Extratos ------------------------------------------------------------
 
 function paginaFisica(ann) {
@@ -610,7 +609,10 @@ export function formatExtrato(ann, pdfKey) {
   const linhas = [`> [!quote]+ ${partes.join(' · ')}`];
   const tipo = ann.annotationType;
 
-  if ((tipo === 'highlight' || tipo === 'underline' || tipo === 'text') && texto(ann.annotationText)) {
+  if (
+    (tipo === 'highlight' || tipo === 'underline' || tipo === 'text') &&
+    texto(ann.annotationText)
+  ) {
     linhas.push(...linhasCallout(ann.annotationText));
   }
   if (tipo === 'image' || tipo === 'ink') {
@@ -714,7 +716,10 @@ function inserirZonas(body, zonas) {
   const idxTitulo = linhas.findIndex((l) => /^#\s+/.test(l));
   if (idxTitulo !== -1) {
     const antes = linhas.slice(0, idxTitulo + 1).join('\n');
-    const depois = linhas.slice(idxTitulo + 1).join('\n').replace(/^\n+/, '');
+    const depois = linhas
+      .slice(idxTitulo + 1)
+      .join('\n')
+      .replace(/^\n+/, '');
     return depois ? `${antes}\n\n${bloco}\n\n${depois}` : `${antes}\n\n${bloco}\n`;
   }
   const corpo = body.replace(/^\n+/, '');
@@ -758,7 +763,11 @@ export function generateLiteratureNote(
   let novoBody = body;
   const inserir = [];
 
-  const resumoSubstituido = substituirZona(novoBody, 'resumo', resumo ? `## Resumo\n\n${resumo}` : null);
+  const resumoSubstituido = substituirZona(
+    novoBody,
+    'resumo',
+    resumo ? `## Resumo\n\n${resumo}` : null
+  );
   if (resumoSubstituido === null) {
     if (zonaResumo) inserir.push(zonaResumo);
   } else {

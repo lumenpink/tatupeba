@@ -75,8 +75,7 @@ export function getConfig() {
   // Destino WebDAV genérico (#23): liga quando WEBDAV_URL está definido.
   // Com ele ativo, referencesDirs são caminhos no servidor, relativos à
   // URL base. Credencial nunca é registrada em log.
-  const webdavUrl =
-    process.env.WEBDAV_URL || localEnv.WEBDAV_URL || userConfig.webdavUrl || '';
+  const webdavUrl = process.env.WEBDAV_URL || localEnv.WEBDAV_URL || userConfig.webdavUrl || '';
   const webdavUsername =
     process.env.WEBDAV_USERNAME || localEnv.WEBDAV_USERNAME || userConfig.webdavUsername || '';
   const webdavPassword =

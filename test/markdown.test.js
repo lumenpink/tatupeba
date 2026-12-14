@@ -74,9 +74,7 @@ describe('Contrato de referências v1 — geração', () => {
   it('frontmatter completo do contrato, desconhecido vai para zotero_extra', () => {
     const fm = buildReferenceFrontmatter(referenciaBase(), {
       collectionsMap: { COL1: 'Pesquisa/Educação' },
-      attachments: [
-        { key: 'WXYZ9876', filename: 'silva2024.pdf', contentType: 'application/pdf' }
-      ],
+      attachments: [{ key: 'WXYZ9876', filename: 'silva2024.pdf', contentType: 'application/pdf' }],
       now: AGORA
     });
     assert.equal(fm.type, 'reference');
@@ -186,7 +184,11 @@ describe('Contrato de referências v1 — geração', () => {
       },
       { now: AGORA }
     );
-    assert.ok(formatted.includes('> [!quote]+ Extrato · p. xii · [abrir no PDF](zotero://open-pdf/library/items/PDF1?page=12)'));
+    assert.ok(
+      formatted.includes(
+        '> [!quote]+ Extrato · p. xii · [abrir no PDF](zotero://open-pdf/library/items/PDF1?page=12)'
+      )
+    );
     assert.ok(formatted.includes('> linha um\n> linha dois'));
     assert.ok(formatted.includes('^extrato-ANN1'));
     assert.ok(formatted.includes('> só comentário'));
@@ -199,7 +201,11 @@ describe('Contrato de referências v1 — geração', () => {
       { PDF1: [{ key: 'ANN1', annotationType: 'highlight', annotationText: 'texto' }] },
       { now: AGORA }
     );
-    assert.ok(formatted.includes('> [!quote]+ Extrato · [abrir no PDF](zotero://open-pdf/library/items/PDF1)'));
+    assert.ok(
+      formatted.includes(
+        '> [!quote]+ Extrato · [abrir no PDF](zotero://open-pdf/library/items/PDF1)'
+      )
+    );
   });
 
   it('parseFrontmatter preserva campo desconhecido e lê listas', () => {
@@ -416,5 +422,4 @@ describe('Contrato de referências v1 — geração', () => {
       assert.ok(svg.includes('d="M 0 150 L 0 50"'));
     });
   });
-
 });

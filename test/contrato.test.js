@@ -45,9 +45,14 @@ describe('Contrato de referências v1 — sincronização', () => {
   it('gera nota {citekey}.md e reporta item sem citekey sem inventar chave', async () => {
     await comDir(async (dir) => {
       const semChave = refBase({ key: 'SEMCHAVE', extra: '' });
-      const resultado = await writeAllNotes(organizado([refBase(), semChave]), dir, {}, {
-        now: AGORA
-      });
+      const resultado = await writeAllNotes(
+        organizado([refBase(), semChave]),
+        dir,
+        {},
+        {
+          now: AGORA
+        }
+      );
       assert.equal(resultado.written.length, 1);
       assert.equal(resultado.errors.length, 1);
       assert.equal(resultado.errors[0].reason, 'sem_citekey');
@@ -95,19 +100,31 @@ describe('Contrato de referências v1 — sincronização', () => {
         ]
       };
       await writeAllNotes(organizado([refBase()], comExtrato, pdfs), dir, {}, { now: AGORA });
-      const resultado = await writeAllNotes(organizado([refBase()], {}, pdfs), dir, {}, {
-        now: AGORA
-      });
+      const resultado = await writeAllNotes(
+        organizado([refBase()], {}, pdfs),
+        dir,
+        {},
+        {
+          now: AGORA
+        }
+      );
       assert.equal(resultado.errors.length, 0);
       const conteudo = await fs.readFile(path.join(dir, 'silvaEducacaoPopular2024.md'), 'utf-8');
-      assert.ok(conteudo.includes('> [!warning]+ Extrato removido no Zotero em 2026-12-13 · p. 42'));
+      assert.ok(
+        conteudo.includes('> [!warning]+ Extrato removido no Zotero em 2026-12-13 · p. 42')
+      );
       assert.ok(conteudo.includes('> Texto citado.'));
       assert.ok(conteudo.includes('^extrato-ANN1'));
 
       // Segunda sincronização não muda a data da marca.
-      await writeAllNotes(organizado([refBase()], {}, pdfs), dir, {}, {
-        now: new Date('2027-01-01T00:00:00Z')
-      });
+      await writeAllNotes(
+        organizado([refBase()], {}, pdfs),
+        dir,
+        {},
+        {
+          now: new Date('2027-01-01T00:00:00Z')
+        }
+      );
       const depois = await fs.readFile(path.join(dir, 'silvaEducacaoPopular2024.md'), 'utf-8');
       assert.ok(depois.includes('Extrato removido no Zotero em 2026-12-13'));
     });
@@ -180,9 +197,14 @@ describe('Contrato de referências v1 — sincronização', () => {
   it('citekey duplicada no Zotero é erro e nenhuma das duas é escrita', async () => {
     await comDir(async (dir) => {
       const outra = refBase({ key: 'WXYZ9876', title: 'Outra obra' });
-      const resultado = await writeAllNotes(organizado([refBase(), outra]), dir, {}, {
-        now: AGORA
-      });
+      const resultado = await writeAllNotes(
+        organizado([refBase(), outra]),
+        dir,
+        {},
+        {
+          now: AGORA
+        }
+      );
       assert.equal(resultado.written.length, 0);
       assert.equal(resultado.errors.length, 1);
       assert.equal(resultado.errors[0].reason, 'citekey_duplicada');
@@ -197,12 +219,17 @@ describe('Contrato de referências v1 — sincronização', () => {
       await fs.mkdir(primario);
       await fs.mkdir(secundario);
       await writeAllNotes(organizado([refBase()]), [secundario], {}, { now: AGORA });
-      const resultado = await writeAllNotes(organizado([refBase({ version: 9 })]), [
-        primario,
-        secundario
-      ], {}, { now: AGORA });
+      const resultado = await writeAllNotes(
+        organizado([refBase({ version: 9 })]),
+        [primario, secundario],
+        {},
+        { now: AGORA }
+      );
       assert.equal(resultado.written.length, 1);
-      assert.equal(resultado.written[0].filePath, path.join(secundario, 'silvaEducacaoPopular2024.md'));
+      assert.equal(
+        resultado.written[0].filePath,
+        path.join(secundario, 'silvaEducacaoPopular2024.md')
+      );
       assert.deepEqual(await fs.readdir(primario), []);
     });
   });

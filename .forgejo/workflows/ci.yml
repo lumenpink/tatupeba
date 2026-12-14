@@ -96,6 +96,16 @@ jobs:
           cd dist/bin && zip -9 "../../dist/packages/tatupeba-${VERSION}-windows-amd64.zip" tatupeba.exe
           cd "$GITHUB_WORKSPACE"
 
+          # Ticket #29: binários puros com os nomes do contrato v1 da
+          # Banca (plataforma explícita, sem extensão). Eles sobem no
+          # mesmo pacote genérico e o Kombinat (via .gost/delivery.toml,
+          # frente [binaries] target banca) os entrega ao R2; são eles
+          # que o manifesto de canal v1 e os updaters enxergam.
+          cp dist/bin/tatupeba-linux-amd64 "dist/packages/tatupeba-${VERSION}-linux-amd64"
+          cp dist/bin/tatupeba-linux-arm64 "dist/packages/tatupeba-${VERSION}-linux-arm64"
+          cp dist/bin/tatupeba.exe "dist/packages/tatupeba-${VERSION}-windows-amd64"
+          chmod +x "dist/packages/tatupeba-${VERSION}-linux-amd64" "dist/packages/tatupeba-${VERSION}-linux-arm64" "dist/packages/tatupeba-${VERSION}-windows-amd64"
+
       - name: "Publish Artifacts & Site Bundle to Forgejo Generic Packages"
         env:
           GAMBI_2LP_IN_TOKEN: ${{ secrets.REGISTRY_TOKEN || secrets.GAMBI_2LP_IN_TOKEN || secrets.FORGEJO_TOKEN || secrets.GIT_2LP_TOKEN }}

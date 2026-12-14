@@ -31,6 +31,30 @@ else
     echo "  [PASS] Secao [services] declarada em .gost/delivery.toml"
 fi
 
+# Ticket #29: a frente [binaries] para a Banca deve estar declarada no
+# delivery.toml — é a instrução que o Gossnab/Kombinat consome.
+if ! grep -qF "[binaries]" "$DELIVERY"; then
+    echo "  [FAIL] Secao [binaries] ausente em .gost/delivery.toml"
+    FAILED=1
+elif ! grep -A2 -F "[binaries]" "$DELIVERY" | grep -qF 'target = "banca"'; then
+    echo "  [FAIL] Secao [binaries] sem target = \"banca\" em .gost/delivery.toml"
+    FAILED=1
+else
+    echo "  [PASS] Secao [binaries] target = \"banca\" declarada em .gost/delivery.toml"
+fi
+
+# Ticket #29: o pacote publicado deve incluir os binários puros com os
+# nomes do contrato v1 da Banca (plataforma explícita, sem extensão),
+# para o Kombinat entregá-los ao R2 e o manifesto de canal enxergá-los.
+for pure in 'tatupeba-${VERSION}-linux-amd64"' 'tatupeba-${VERSION}-linux-arm64"' 'tatupeba-${VERSION}-windows-amd64"'; do
+    if ! grep -qF -- "$pure" "$WORKFLOW"; then
+        echo "  [FAIL] Binario puro nao preparado no workflow: $pure"
+        FAILED=1
+    else
+        echo "  [PASS] Binario puro preparado no workflow: $pure"
+    fi
+done
+
 if [ $FAILED -ne 0 ]; then
     echo "❌ [RED TEST] Auditoria de delegacao ao Kombinat falhou."
     exit 1

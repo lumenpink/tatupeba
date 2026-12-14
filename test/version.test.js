@@ -13,15 +13,10 @@ const versaoCanonica = readFileSync(join(repoRoot, 'VERSION'), 'utf8').trim();
 
 function runCli(args) {
   return new Promise((resolve, reject) => {
-    execFile(
-      process.execPath,
-      [binPath, ...args],
-      { timeout: 15000 },
-      (error, stdout, stderr) => {
-        if (error && typeof error.code !== 'number') return reject(error);
-        resolve({ code: error ? error.code : 0, stdout, stderr });
-      }
-    );
+    execFile(process.execPath, [binPath, ...args], { timeout: 15000 }, (error, stdout, stderr) => {
+      if (error && typeof error.code !== 'number') return reject(error);
+      resolve({ code: error ? error.code : 0, stdout, stderr });
+    });
   });
 }
 

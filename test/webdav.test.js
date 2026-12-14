@@ -43,7 +43,10 @@ function startFakeWebDav() {
           const first = rest.split('/')[0];
           if (!first) return;
           const href = prefix + first;
-          children.set(href, isCollection && !rest.includes('/') ? true : children.get(href) || rest.includes('/'));
+          children.set(
+            href,
+            isCollection && !rest.includes('/') ? true : children.get(href) || rest.includes('/')
+          );
           if (rest.includes('/')) children.set(href, true);
         };
         for (const c of collections) consider(c, true);
@@ -151,7 +154,7 @@ describe('Destino WebDAV', () => {
 
       assert.equal(await storage.exists('refs/nota.md'), true);
       assert.equal(await storage.exists('refs/nada.md'), false);
-      assert.equal((await storage.readText('refs/nada.md')), null);
+      assert.equal(await storage.readText('refs/nada.md'), null);
 
       const listadas = (await storage.listMarkdown('refs')).sort();
       assert.deepEqual(listadas, ['refs/nota.md', 'refs/sub/outra.md']);
@@ -206,10 +209,15 @@ describe('writeAllNotes sobre WebDAV', () => {
     const fake = await startFakeWebDav();
     try {
       const storage = createWebDavStorage({ baseUrl: fake.url });
-      const r1 = await writeAllNotes(organizado([refBase()]), ['refs'], {}, {
-        now: AGORA,
-        storage
-      });
+      const r1 = await writeAllNotes(
+        organizado([refBase()]),
+        ['refs'],
+        {},
+        {
+          now: AGORA,
+          storage
+        }
+      );
       assert.equal(r1.errors.length, 0);
       assert.equal(r1.written.length, 1);
       assert.ok(fake.files.has('/refs/silvaEducacaoPopular2024.md'));
@@ -222,10 +230,15 @@ describe('writeAllNotes sobre WebDAV', () => {
         etag: '"etag-manual"'
       });
 
-      const r2 = await writeAllNotes(organizado([refBase({ version: 8 })]), ['refs'], {}, {
-        now: AGORA,
-        storage
-      });
+      const r2 = await writeAllNotes(
+        organizado([refBase({ version: 8 })]),
+        ['refs'],
+        {},
+        {
+          now: AGORA,
+          storage
+        }
+      );
       assert.equal(r2.errors.length, 0);
       const depois = fake.files.get(caminho).content.toString('utf-8');
       assert.ok(depois.includes('Nota manual dela.'));
@@ -265,10 +278,15 @@ describe('writeAllNotes sobre WebDAV', () => {
         throw err;
       }
     };
-    const r = await writeAllNotes(organizado([refBase()]), ['refs'], {}, {
-      now: AGORA,
-      storage: storageConflitante
-    });
+    const r = await writeAllNotes(
+      organizado([refBase()]),
+      ['refs'],
+      {},
+      {
+        now: AGORA,
+        storage: storageConflitante
+      }
+    );
     assert.equal(r.written.length, 0);
     assert.ok(r.errors.some((e) => e.reason === 'conflito_edicao'));
   });

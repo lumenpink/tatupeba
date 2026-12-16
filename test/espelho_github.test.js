@@ -28,11 +28,11 @@ describe('espelho de checks no GitHub (ticket #34)', () => {
     const texto = espelho();
     assert.ok(
       texto.includes('ghcr.io/lumenpink/gost-ci-cross:latest'),
-      'espelho deve usar a imagem gost-ci-cross do GHCR',
+      'espelho deve usar a imagem gost-ci-cross do GHCR'
     );
     assert.ok(
       !texto.includes('gambi.2lp.in/lumen/gost-ci-cross'),
-      'espelho não deve apontar pro registro local da Gambi',
+      'espelho não deve apontar pro registro local da Gambi'
     );
   });
 
@@ -40,25 +40,25 @@ describe('espelho de checks no GitHub (ticket #34)', () => {
     const texto = canonico();
     assert.ok(
       texto.includes('ghcr.io/lumenpink/gost-ci-cross:latest'),
-      'workflow canônico deve ler a imagem gost-ci-cross do GHCR',
+      'workflow canônico deve ler a imagem gost-ci-cross do GHCR'
     );
     assert.ok(
       !texto.includes('gambi.2lp.in/lumen/gost-ci-cross'),
-      'workflow canônico não deve apontar pro registro local da Gambi',
+      'workflow canônico não deve apontar pro registro local da Gambi'
     );
   });
 
   it('espelho tem a guarda de server_url', () => {
     assert.ok(
       espelho().includes("if: github.server_url == 'https://github.com'"),
-      'job do espelho precisa da guarda contra o fallback da Forgejo',
+      'job do espelho precisa da guarda contra o fallback da Forgejo'
     );
   });
 
   it('espelho registra o safe.directory pro git do contêiner', () => {
     assert.ok(
       espelho().includes('git config --global --add safe.directory "$GITHUB_WORKSPACE"'),
-      'job em contêiner precisa registrar o safe.directory após o checkout',
+      'job em contêiner precisa registrar o safe.directory após o checkout'
     );
   });
 
@@ -68,7 +68,7 @@ describe('espelho de checks no GitHub (ticket #34)', () => {
       'npm ci',
       'npx biome check .',
       'node --test',
-      'bash test/audit_cd_workflow.sh',
+      'bash test/audit_cd_workflow.sh'
     ]) {
       assert.ok(texto.includes(comando), `espelho sem o check: ${comando}`);
     }
@@ -83,9 +83,12 @@ describe('espelho de checks no GitHub (ticket #34)', () => {
       'docker push',
       'docker build',
       'cccp package upload',
-      'bun build --compile',
+      'bun build --compile'
     ]) {
-      assert.ok(!texto.includes(proibido), `espelho não deve conter publicação/segredo: ${proibido}`);
+      assert.ok(
+        !texto.includes(proibido),
+        `espelho não deve conter publicação/segredo: ${proibido}`
+      );
     }
   });
 
@@ -94,7 +97,7 @@ describe('espelho de checks no GitHub (ticket #34)', () => {
     assert.ok(texto.includes('no_proxy:'), 'espelho deve manter o no_proxy minúsculo');
     assert.ok(
       !texto.includes('NO_PROXY:'),
-      'GitHub rejeita o workflow com no_proxy e NO_PROXY no mesmo mapa env',
+      'GitHub rejeita o workflow com no_proxy e NO_PROXY no mesmo mapa env'
     );
   });
 });

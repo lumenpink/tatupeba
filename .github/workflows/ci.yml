@@ -1,0 +1,60 @@
+# Espelho de checks pro GitHub Actions.
+# Contrato: docs/ci-e-espelho-github.md
+# Canonico (Gambi): .forgejo/workflows/ci.yml — este arquivo espelha
+# SOMENTE os passos de verificacao do job `test` de la, na mesma imagem
+# hermetica publicada no GHCR. Os jobs de publish/CD do canonico (com
+# credenciais internas da fabrica) nao rodam aqui: publicacao e CD
+# continuam exclusivos de casa.
+name: CI (checks)
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+
+env:
+  # So o no_proxy minusculo: o GitHub rejeita o workflow inteiro quando
+  # no_proxy e NO_PROXY aparecem juntos no mesmo mapa env.
+  no_proxy: "localhost,127.0.0.1,::1"
+
+jobs:
+  test:
+    name: "JavaScript — Tests & Audit"
+    # Guarda: se a Forgejo ler este arquivo pelo fallback, o job e pulado.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/lumenpink/gost-ci-cross:latest
+    steps:
+      - name: "Checkout repository"
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Passo so do espelho (contrato, ticket #34): em job de conteiner o
+      # safe.directory que o checkout registra vale so pra HOME temporaria
+      # dele; sem registrar de novo, o git do conteiner recusa o workspace
+      # por dubious ownership.
+      - name: "Registrar workspace como safe.directory"
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: "Install Dependencies"
+        run: npm ci
+
+      - name: "Format Check"
+        run: npx biome check . || npx prettier --check .
+
+      - name: "Run Node.js Tests"
+        run: node --test
+
+      - name: "Audit Autonomous CD Workflow"
+        run: bash test/audit_cd_workflow.sh
+
+      - name: "CCCP Quality Audit"
+        run: |
+          if command -v cccp >/dev/null 2>&1; then
+            cccp hook -i || true
+            cccp check --strict || true
+          fi

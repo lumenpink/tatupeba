@@ -61,18 +61,18 @@ jobs:
         id: meta
         run: |
           RAW_VER=$(cat VERSION 2>/dev/null || node -p "require('./package.json').version")
-          COMMIT_HASH=$(git rev-parse --short HEAD)
-          DATE_TAG=$(date -u +%Y%m%d)
 
+          # gost#87: carimbo unico — a versao publicada e exatamente o
+          # VERSION do commit gerador, sem sufixo -dev.<data>.<sha>
+          # acrescentado (era a fonte da versao composta do gossnab#103).
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             TAG_VER="${GITHUB_REF#refs/tags/v}"
             echo "is_stable=true" >> $GITHUB_OUTPUT
             echo "version=${TAG_VER}" >> $GITHUB_OUTPUT
             echo "channel=stable" >> $GITHUB_OUTPUT
           else
-            NIGHTLY_VER="${RAW_VER}-dev.${DATE_TAG}.${COMMIT_HASH}"
             echo "is_stable=false" >> $GITHUB_OUTPUT
-            echo "version=${NIGHTLY_VER}" >> $GITHUB_OUTPUT
+            echo "version=${RAW_VER}" >> $GITHUB_OUTPUT
             echo "channel=nightly" >> $GITHUB_OUTPUT
           fi
           echo "date=$(date -u +%Y-%m-%d)" >> $GITHUB_OUTPUT
@@ -106,6 +106,9 @@ jobs:
           cp dist/bin/tatupeba.exe "dist/packages/tatupeba-${VERSION}-windows-amd64"
           chmod +x "dist/packages/tatupeba-${VERSION}-linux-amd64" "dist/packages/tatupeba-${VERSION}-linux-arm64" "dist/packages/tatupeba-${VERSION}-windows-amd64"
 
+      - name: "Version Stamp Check (fail-fast, gost#87)"
+        run: bash scripts/check-package-version.sh dist/packages
+
       - name: "Publish Artifacts & Site Bundle to Forgejo Generic Packages"
         env:
           GAMBI_2LP_IN_TOKEN: ${{ secrets.REGISTRY_TOKEN || secrets.GAMBI_2LP_IN_TOKEN || secrets.FORGEJO_TOKEN || secrets.GIT_2LP_TOKEN }}
@@ -118,6 +121,68 @@ jobs:
           if [ -d site ]; then
             cccp package upload site --version "$VERSION"
           fi
+
+  version-bump:
+    name: "Version Bump pos-merge (cccp)"
+    runs-on: ubuntu-latest
+    needs: [test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    container:
+      image: ghcr.io/lumenpink/gost-ci-cross:latest
+    steps:
+      - name: "Checkout repository"
+        uses: https://github.com/actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: "Calcular versao pela regra do cccp e commitar de volta"
+        run: |
+          # Guarda anti-laco: commit de bump ou [skip ci] nao gera novo bump.
+          HEAD_SUBJECT="$(git log -1 --format=%s)"
+          case "$HEAD_SUBJECT" in
+            *"[skip ci]"*|"chore(version): bump"*)
+              echo "HEAD ja e commit de bump/[skip ci]; nada a fazer."
+              exit 0
+              ;;
+          esac
+
+          # CI hermetica: sem cccp na imagem, o conserto e na imagem
+          # gost-ci — nunca instalar em runtime (gost#87).
+          if ! command -v cccp >/dev/null 2>&1; then
+            echo "ERR_CCCP_AUSENTE: cccp nao encontrado na imagem gost-ci-cross; corrigir a imagem, nao o workflow." >&2
+            exit 1
+          fi
+
+          OLD_VERSION="$(tr -d '[:space:]' < VERSION)"
+          cccp gen-version -f dev -w
+          NEW_VERSION="$(tr -d '[:space:]' < VERSION)"
+
+          if [ "$OLD_VERSION" = "$NEW_VERSION" ]; then
+            echo "Versao ja sincronizada ($NEW_VERSION); nenhum commit necessario."
+            exit 0
+          fi
+
+          # package.json acompanha o VERSION (mesma fonte, sem divergir).
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.version=process.argv[1];fs.writeFileSync('package.json',JSON.stringify(p,null,2)+String.fromCharCode(10))" "$NEW_VERSION"
+
+          git config user.name "Tatupeba Version Bot"
+          git config user.email "bot@2lp.in"
+          git add VERSION package.json
+          git commit -m "chore(version): bump para ${NEW_VERSION} (ref #36) [skip ci]"
+
+          for attempt in 1 2 3 4 5; do
+            if git push origin main; then
+              echo "Commit de bump publicado na main: ${NEW_VERSION}"
+              break
+            fi
+            echo "Push do bump falhou (tentativa $attempt/5). Reexecutando pull --rebase..."
+            git pull --rebase origin main || true
+            sleep 3
+            if [ "$attempt" -eq 5 ]; then
+              echo "ERR_BUMP_PUSH: nao foi possivel publicar o commit de bump apos 5 tentativas." >&2
+              exit 1
+            fi
+          done
 
   build-and-deploy-docker:
     name: "Container — Build & Autonomous CD (obitwo)"

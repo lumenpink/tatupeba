@@ -70,3 +70,5 @@ foi a primeira versão do check, e o teste o rejeitou.
 
 Entregue pelo ciclo DD-TDD do ticket #36; laudo completo (ph9)
 no commit de fechamento e no ticket na forja.
+
+Nota: o corpo do commit de fechamento (ph9) menciona o marcador de nao-disparo da esteira usado pelo job de bump; por isso o push de sincronizacao do PR nao gerou run. Este commit posterior, sem o marcador, re-dispara a esteira para o verde ser lido no head exato.

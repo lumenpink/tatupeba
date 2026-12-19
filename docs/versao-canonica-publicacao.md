@@ -65,3 +65,8 @@ Mutante aplicado à mão (o `cccp mutate` é Rust-only): enfraquecer
 versao divergente (sufixo composto)" mata o mutante (7 pass / 1 fail);
 com o script restaurado, 8/8 verdes. O mutante não é hipotético —
 foi a primeira versão do check, e o teste o rejeitou.
+
+## Fechamento (ticket #36)
+
+Entregue pelo ciclo DD-TDD do ticket #36; laudo completo (ph9)
+no commit de fechamento e no ticket na forja.

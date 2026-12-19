@@ -26,7 +26,7 @@ describe('check-package-version.sh (gost#87 ponto 4)', () => {
     const r = runCheck([
       `tatupeba-${versaoCanonica}-linux-amd64`,
       `tatupeba-${versaoCanonica}-linux-arm64.tar.gz`,
-      `tatupeba-${versaoCanonica}-windows-amd64.zip`,
+      `tatupeba-${versaoCanonica}-windows-amd64.zip`
     ]);
     assert.equal(r.status, 0, r.stderr);
   });
@@ -68,7 +68,9 @@ describe('workflow canonico — carimbo unico e bump (gost#87)', () => {
   });
 
   it('pacote local de prova: script existe e e executavel', () => {
-    const out = execFileSync('bash', ['-c', `test -x "${script}" && echo ok`], { encoding: 'utf8' });
+    const out = execFileSync('bash', ['-c', `test -x "${script}" && echo ok`], {
+      encoding: 'utf8'
+    });
     assert.equal(out.trim(), 'ok');
   });
 });

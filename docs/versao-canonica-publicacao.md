@@ -56,3 +56,12 @@ esteira (desenho do lauda#233, provado no quati#31):
 - **Por que bump na esteira e não voltar ao merge local?** Merge só
   pela forja é decisão fechada da fábrica; o bump órfão se conserta
   levando o cálculo (regra do cccp) para dentro da esteira.
+
+## Mutação (fase 7, ticket #36)
+
+Mutante aplicado à mão (o `cccp mutate` é Rust-only): enfraquecer
+`check-package-version.sh` para aceitar qualquer nome com prefixo
+`tatupeba-<VERSION>-`. Resultado: o teste "falha com pacote de
+versao divergente (sufixo composto)" mata o mutante (7 pass / 1 fail);
+com o script restaurado, 8/8 verdes. O mutante não é hipotético —
+foi a primeira versão do check, e o teste o rejeitou.

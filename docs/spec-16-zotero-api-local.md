@@ -61,3 +61,6 @@ rota web.
   pelos testes — `users/0` trocado por outra usuária na URL de itens, erro
   403 classificado com o código errado e base local sem remover a barra
   final. Todos revertidos após a prova.
+- Validação do ciclo do #40: suíte completa `node --test` 83/83 verde,
+  `biome check` limpo, `cccp check --strict` 23/24 (a única falha é o hook
+  `commit-msg` ausente no ambiente de desenvolvimento, pré-existente).

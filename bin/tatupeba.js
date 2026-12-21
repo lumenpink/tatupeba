@@ -97,9 +97,7 @@ async function main() {
 
   if (command === 'status') {
     console.log('🐾 [Tatupeba] Diagnóstico de Configuração:');
-    console.log(
-      `  - Zotero local   : ${config.zoteroLocalUrl} (API local, sem chave — spec-16)`
-    );
+    console.log(`  - Zotero local   : ${config.zoteroLocalUrl} (API local, sem chave — spec-16)`);
     console.log(`  - Storage Zotero : ${config.zoteroStorageDir}`);
     console.log(`  - Referências    : ${(config.referencesDirs || []).join(', ')}`);
     process.exit(0);

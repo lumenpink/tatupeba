@@ -152,5 +152,4 @@ describe('Zotero API local (#40): imagens de anotacao', () => {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
   });
-
 });

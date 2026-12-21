@@ -33,9 +33,14 @@ export function getConfig() {
     }
   }
 
-  const userId = process.env.ZOTERO_USER_ID || localEnv.ZOTERO_USER_ID || userConfig.userId || '';
-
-  const apiKey = process.env.ZOTERO_API_KEY || localEnv.ZOTERO_API_KEY || userConfig.apiKey || '';
+  // API local do Zotero instalado (spec-16, #40): sem usuária/chave da Web
+  // API — os campos ZOTERO_USER_ID/ZOTERO_API_KEY foram aposentados e nem
+  // são lidos mais. A base é configurável só pra teste/diagnóstico.
+  const zoteroLocalUrl =
+    process.env.ZOTERO_LOCAL_URL ||
+    localEnv.ZOTERO_LOCAL_URL ||
+    userConfig.zoteroLocalUrl ||
+    'http://127.0.0.1:23119/api';
 
   const homeDir = os.homedir();
   const obsidianRefsDir =
@@ -82,8 +87,7 @@ export function getConfig() {
     process.env.WEBDAV_PASSWORD || localEnv.WEBDAV_PASSWORD || userConfig.webdavPassword || '';
 
   return {
-    userId,
-    apiKey,
+    zoteroLocalUrl,
     serverToken,
     obsidianRefsDir: referencesDirs[0],
     referencesDirs,

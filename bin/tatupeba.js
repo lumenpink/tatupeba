@@ -98,9 +98,9 @@ async function main() {
   if (command === 'status') {
     console.log('🐾 [Tatupeba] Diagnóstico de Configuração:');
     console.log(
-      `  - Zotero User ID : ${config.userId ? `Configurado (${config.userId})` : '❌ Ausente'}`
+      `  - Zotero local   : ${config.zoteroLocalUrl} (API local, sem chave — spec-16)`
     );
-    console.log(`  - Zotero API Key : ${config.apiKey ? 'Configurado (oculto)' : '❌ Ausente'}`);
+    console.log(`  - Storage Zotero : ${config.zoteroStorageDir}`);
     console.log(`  - Referências    : ${(config.referencesDirs || []).join(', ')}`);
     process.exit(0);
   }

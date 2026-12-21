@@ -4,7 +4,7 @@
 
 Extrator e sincronizador contínuo do acervo Zotero para o cofre Obsidian e para o compilador acadêmico Joaju.
 
-O **Tatupeba** escava o acervo do Zotero (via API v3), extrai referências bibliográficas com chaves Better BibTeX, puxa anotações e grifos de leitura em PDFs e gera uma nota Markdown por referência no formato do contrato de referências bibliográficas v1 (documento no repo `lumen/mandu`, `docs/contrato-referencias-bibliograficas.md`): frontmatter completo, extratos ancorados, zonas geradas que preservam a edição manual e nenhum arquivo `.bib`.
+O **Tatupeba** escava o acervo do Zotero (via API local v3 do Zotero instalado na mesma máquina — `docs/spec-16-zotero-api-local.md`), extrai referências bibliográficas com chaves Better BibTeX, puxa anotações e grifos de leitura em PDFs e gera uma nota Markdown por referência no formato do contrato de referências bibliográficas v1 (documento no repo `lumen/mandu`, `docs/contrato-referencias-bibliograficas.md`): frontmatter completo, extratos ancorados, zonas geradas que preservam a edição manual e nenhum arquivo `.bib`.
 
 ---
 

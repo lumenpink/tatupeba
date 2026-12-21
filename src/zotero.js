@@ -8,30 +8,73 @@ import { createLocalStorage } from './storage.js';
 const RETRY_MAX = 3;
 const RETRY_BASE_DELAY_MS = 1000;
 
-async function fetchWithRetry(url, options, attempt = 1) {
+// API local do Zotero instalado (spec-16, #40): mesma máquina, sem
+// credencial, biblioteca local sempre em users/0.
+export const DEFAULT_ZOTERO_LOCAL_URL = 'http://127.0.0.1:23119/api';
+export const ERR_ZOTERO_LOCAL_OFFLINE = 'ERR_ZOTERO_LOCAL_OFFLINE';
+export const ERR_ZOTERO_LOCAL_API_DISABLED = 'ERR_ZOTERO_LOCAL_API_DISABLED';
+export const ERR_ZOTERO_LOCAL_HTTP = 'ERR_ZOTERO_LOCAL_HTTP';
+
+function localError(code, message, cause) {
+  const err = new Error(message);
+  err.name = code;
+  err.code = code;
+  if (cause) err.cause = cause;
+  return err;
+}
+
+export function zoteroLocalBase(config = {}) {
+  const raw = config.zoteroLocalUrl || DEFAULT_ZOTERO_LOCAL_URL;
+  return raw.replace(/\/+$/, '');
+}
+
+function localHeaders(config) {
+  // Sem Authorization: a API local não usa chave (a Web API foi aposentada).
+  return { 'Zotero-API-Version': config.apiVersion || '3' };
+}
+
+async function fetchWithRetry(url, options, attempt = 1, retryBaseDelayMs = RETRY_BASE_DELAY_MS) {
+  let res;
   try {
-    const res = await fetch(url, options);
-    if (res.status === 429 || res.status >= 500) {
-      if (attempt <= RETRY_MAX) {
-        const retryAfter = Number.parseInt(res.headers.get('retry-after') || '0', 10);
-        const delay = retryAfter > 0 ? retryAfter * 1000 : RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        return fetchWithRetry(url, options, attempt + 1);
-      }
-    }
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(`Zotero API erro ${res.status} (${res.statusText}): ${body}`);
-    }
-    return res;
+    res = await fetch(url, options);
   } catch (err) {
     if (attempt <= RETRY_MAX) {
-      const delay = RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
+      const delay = retryBaseDelayMs * 2 ** (attempt - 1);
       await new Promise((resolve) => setTimeout(resolve, delay));
-      return fetchWithRetry(url, options, attempt + 1);
+      return fetchWithRetry(url, options, attempt + 1, retryBaseDelayMs);
     }
-    throw err;
+    throw localError(
+      ERR_ZOTERO_LOCAL_OFFLINE,
+      `Zotero local inacessível em ${url} — o Zotero está fechado ou não roda nesta máquina (${err.message})`,
+      err
+    );
   }
+
+  if (res.status === 403) {
+    const body = await res.text().catch(() => '');
+    const base403 =
+      'API local do Zotero recusou com HTTP 403 — ligue a preferência "Allow other applications on this computer to communicate with Zotero" (Avançado) no Zotero instalado';
+    throw localError(ERR_ZOTERO_LOCAL_API_DISABLED, body ? `${base403}: ${body}` : base403);
+  }
+
+  if (res.status === 429 || res.status >= 500) {
+    if (attempt <= RETRY_MAX) {
+      const retryAfter = Number.parseInt(res.headers.get('retry-after') || '0', 10);
+      const delay = retryAfter > 0 ? retryAfter * 1000 : retryBaseDelayMs * 2 ** (attempt - 1);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return fetchWithRetry(url, options, attempt + 1, retryBaseDelayMs);
+    }
+  }
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw localError(
+      ERR_ZOTERO_LOCAL_HTTP,
+      `Zotero local erro ${res.status} (${res.statusText}): ${body}`
+    );
+  }
+
+  return res;
 }
 
 export function buildCollectionsHierarchy(rawCollections = []) {
@@ -64,12 +107,9 @@ export function buildCollectionsHierarchy(rawCollections = []) {
   return result;
 }
 
-export async function fetchAllCollections(config, onProgress) {
-  const { userId, apiKey, apiVersion = '3' } = config;
-  const headers = {
-    'Zotero-API-Version': apiVersion,
-    Authorization: `Bearer ${apiKey}`
-  };
+export async function fetchAllCollections(config = {}, onProgress = null) {
+  const headers = localHeaders(config);
+  const base = zoteroLocalBase(config);
 
   let allCols = [];
   let start = 0;
@@ -77,11 +117,11 @@ export async function fetchAllCollections(config, onProgress) {
   let hasMore = true;
 
   while (hasMore) {
-    const url = `https://api.zotero.org/users/${userId}/collections?limit=${limit}&start=${start}`;
+    const url = `${base}/users/0/collections?limit=${limit}&start=${start}`;
     if (onProgress) {
       onProgress({ action: 'fetch_collections', start, limit });
     }
-    const res = await fetchWithRetry(url, { headers });
+    const res = await fetchWithRetry(url, { headers }, 1, config.retryBaseDelayMs);
     const chunk = await res.json();
     allCols = allCols.concat(chunk);
 
@@ -99,7 +139,7 @@ export async function fetchAllCollections(config, onProgress) {
 }
 
 export async function syncAnnotationImages(annotations = [], config = {}, onProgress = null) {
-  if (!config || !config.obsidianRefsDir || !config.userId || !config.apiKey) {
+  if (!config || !config.obsidianRefsDir) {
     return;
   }
 
@@ -109,11 +149,6 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
   const storage = config.storage || createLocalStorage();
   const attachDir = storage.join(config.obsidianRefsDir, 'attachments');
   await storage.ensureDir(attachDir);
-
-  const headers = {
-    'Zotero-API-Version': config.apiVersion || '3',
-    Authorization: `Bearer ${config.apiKey}`
-  };
 
   for (const ann of annotations) {
     if (ann.annotationType === 'ink') {
@@ -161,7 +196,9 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
       continue;
     }
 
-    // 1. Tenta extrair diretamente do volume do Zotero com sobreposição de inks
+    // Extrai diretamente do storage local do Zotero com sobreposição de inks.
+    // É a única via (#40/spec-16): a API local não serve o arquivo da
+    // anotação e não há fallback pra Web API.
     const storageDir = config.zoteroStorageDir || process.env.ZOTERO_STORAGE_DIR;
     if (storageDir) {
       let tmpDir = null;
@@ -198,32 +235,22 @@ export async function syncAnnotationImages(annotations = [], config = {}, onProg
       }
     }
 
-    // 2. Fallback: tenta baixar o arquivo da API do Zotero
-    const url = `https://api.zotero.org/users/${config.userId}/items/${ann.key}/file`;
-    try {
-      if (onProgress) {
-        onProgress({ action: 'fetch_annotation_image', key: ann.key });
-      }
-      const res = await fetchWithRetry(url, { headers });
-      if (res.ok) {
-        const buffer = await res.arrayBuffer();
-        await storage.writeBinary(destPath, Buffer.from(buffer));
-        ann.imageRelativePath = relPath;
-      }
-    } catch (err) {
-      if (onProgress) {
-        onProgress({ action: 'annotation_image_warn', key: ann.key, message: err.message });
-      }
+    // Sem fallback: se o storage local não forneceu a imagem, registra o
+    // aviso e segue sem ela (spec-16 — nada de baixar da Web API).
+    if (onProgress) {
+      onProgress({
+        action: 'annotation_image_warn',
+        key: ann.key,
+        message:
+          'imagem de anotação não encontrada no storage local do Zotero; sem fallback pra Web API'
+      });
     }
   }
 }
 
-export async function fetchAllItems(config, onProgress) {
-  const { userId, apiKey, apiVersion = '3' } = config;
-  const headers = {
-    'Zotero-API-Version': apiVersion,
-    Authorization: `Bearer ${apiKey}`
-  };
+export async function fetchAllItems(config = {}, onProgress = null) {
+  const headers = localHeaders(config);
+  const base = zoteroLocalBase(config);
 
   let allData = [];
   let start = 0;
@@ -231,11 +258,11 @@ export async function fetchAllItems(config, onProgress) {
   let hasMore = true;
 
   while (hasMore) {
-    const url = `https://api.zotero.org/users/${userId}/items?limit=${limit}&start=${start}`;
+    const url = `${base}/users/0/items?limit=${limit}&start=${start}`;
     if (onProgress) {
       onProgress({ action: 'fetch_items', start, limit, totalFetched: allData.length });
     }
-    const res = await fetchWithRetry(url, { headers });
+    const res = await fetchWithRetry(url, { headers }, 1, config.retryBaseDelayMs);
     const chunk = await res.json();
     allData = allData.concat(chunk);
 

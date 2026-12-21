@@ -86,10 +86,9 @@ describe('Zotero Entity Organizer', () => {
       await fs.mkdir(attachDir, { recursive: true });
       await fs.writeFile(path.join(attachDir, 'IMG1.png'), 'fake-png-data');
 
+      // #40: sem userId/apiKey — a leitura é da API local, sem credencial web.
       const config = {
-        obsidianRefsDir: tmpDir,
-        userId: '123',
-        apiKey: 'key'
+        obsidianRefsDir: tmpDir
       };
 
       await syncAnnotationImages(annotations, config);

@@ -46,7 +46,8 @@ export function startServer(options = {}) {
           app: 'tatupeba',
           status: 'ok',
           syncing: isSyncing,
-          userId: config.userId ? 'ok' : 'missing',
+          zotero: 'local',
+          zoteroLocalUrl: config.zoteroLocalUrl,
           referencesDirs: config.referencesDirs || [config.obsidianRefsDir]
         })
       );

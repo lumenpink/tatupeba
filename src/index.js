@@ -31,10 +31,15 @@ export { startServer } from './server.js';
 export { createLocalStorage, createWebDavStorage, resolveStorage } from './storage.js';
 export {
   buildCollectionsHierarchy,
+  DEFAULT_ZOTERO_LOCAL_URL,
+  ERR_ZOTERO_LOCAL_API_DISABLED,
+  ERR_ZOTERO_LOCAL_HTTP,
+  ERR_ZOTERO_LOCAL_OFFLINE,
   fetchAllCollections,
   fetchAllItems,
   organizeEntities,
-  syncAnnotationImages
+  syncAnnotationImages,
+  zoteroLocalBase
 } from './zotero.js';
 
 export async function syncAll(customConfig = {}, onProgress = null) {
@@ -47,14 +52,12 @@ export async function syncAll(customConfig = {}, onProgress = null) {
   // compartilhado entre imagens de anotação e notas.
   config.storage = resolveStorage(config);
 
-  if (!config.userId || !config.apiKey) {
-    throw new Error(
-      'Credenciais do Zotero ausentes! Defina ZOTERO_USER_ID e ZOTERO_API_KEY no arquivo .env ou em ~/.config/tatupeba/config.json'
-    );
-  }
-
+  // Sem guarda de credenciais (#40/spec-16): a leitura é da API local do
+  // Zotero instalado. Se ele não responder, fetchAllItems/fetchAllCollections
+  // falham com os erros nomeados ERR_ZOTERO_LOCAL_* — alto e claro, sem
+  // fallback pra Web API.
   if (onProgress) {
-    onProgress({ action: 'sync_start', userId: config.userId });
+    onProgress({ action: 'sync_start', zoteroLocalUrl: config.zoteroLocalUrl });
   }
 
   let collectionsMap = {};

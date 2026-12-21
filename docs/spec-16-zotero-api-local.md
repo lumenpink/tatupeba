@@ -57,3 +57,7 @@ rota web.
   da rota web) **não** roda na máquina de desenvolvimento: ela acontece no
   deploy da mudança de máquina (tulipa-infra#236), com o tatupeba instalado
   ao lado do Zotero always-on.
+- Mutação manual do diff (o `cccp mutate` é Rust-only): 3 mutantes mortos
+  pelos testes — `users/0` trocado por outra usuária na URL de itens, erro
+  403 classificado com o código errado e base local sem remover a barra
+  final. Todos revertidos após a prova.

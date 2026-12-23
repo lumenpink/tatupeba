@@ -30,6 +30,7 @@ Opções:
   --refs <dir>        Diretório de referências (pode repetir; o primeiro recebe notas novas)
   --obsidian <dir>    Alias de --refs
   --port <num>        Porta para o comando serve (padrão: 3001)
+  --host <endereço>   Host de bind do serve (padrão: 0.0.0.0; 127.0.0.1 = só local)
   --verbose           Modo detalhado de logs
 
 Exemplos:
@@ -57,6 +58,8 @@ function parseArgs() {
       parsed.options.referencesDirs.push(args[++i]);
     } else if (arg === '--port' && args[i + 1]) {
       parsed.options.port = Number.parseInt(args[++i], 10);
+    } else if (arg === '--host' && args[i + 1]) {
+      parsed.options.host = args[++i];
     } else if (arg === '--verbose') {
       parsed.options.verbose = true;
     }
@@ -99,6 +102,7 @@ async function main() {
     console.log('🐾 [Tatupeba] Diagnóstico de Configuração:');
     console.log(`  - Zotero local   : ${config.zoteroLocalUrl} (API local, sem chave — spec-16)`);
     console.log(`  - Storage Zotero : ${config.zoteroStorageDir}`);
+    console.log(`  - Bind servidor  : ${config.serverHost} (HOST/--host — spec-17)`);
     console.log(`  - Referências    : ${(config.referencesDirs || []).join(', ')}`);
     process.exit(0);
   }

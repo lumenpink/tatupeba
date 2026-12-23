@@ -7,7 +7,7 @@ let isSyncing = false;
 export function startServer(options = {}) {
   const config = { ...getConfig(), ...options };
   const port = options.port || process.env.PORT || 3001;
-  const host = options.host || '0.0.0.0';
+  const host = options.host || config.serverHost || '0.0.0.0';
 
   const server = http.createServer(async (req, res) => {
     // Permite CORS do Obsidian

@@ -96,3 +96,11 @@ da Gambi), o espelho tem a guarda de `server_url` e o passo de
 `github.repository` e login pelo `GITHUB_TOKEN` (sem Docker Hub e sem
 segredos nomeados), o `notify` usa OIDC e variáveis do repo, e o
 workflow da forja não contém nenhum passo de publicação de imagem.
+
+Mutação manual do diff (ph7 do ticket #43): 4 mutantes aplicados aos
+workflows, todos mortos pelo contrato — guarda de `server_url`
+removida do `publish-image`; nome da imagem hardcoded no lugar de
+`github.repository`; login com segredo nomeado no lugar do
+`GITHUB_TOKEN`; audiência do notify fora das variáveis do repo (este
+exigiu fortalecer a asserção: toda referência `vars.*` do job
+`notify` deve ser `GOSSNAB_URL` ou `GOSSNAB_AUDIENCE`).

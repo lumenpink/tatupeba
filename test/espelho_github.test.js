@@ -129,6 +129,13 @@ describe('CI unica no GitHub (ticket #43)', () => {
       job.includes('vars.GOSSNAB_AUDIENCE'),
       'audiência vem de variável do repo'
     );
+    const variaveis = job.match(/vars\.[A-Z_]+/g) || [];
+    for (const variavel of variaveis) {
+      assert.ok(
+        ['vars.GOSSNAB_URL', 'vars.GOSSNAB_AUDIENCE'].includes(variavel),
+        `variável fora do contrato no notify: ${variavel}`
+      );
+    }
     assert.ok(job.includes('ci_ready'), 'notify emite o evento ci_ready');
     assert.ok(
       job.includes('type: "image"'),

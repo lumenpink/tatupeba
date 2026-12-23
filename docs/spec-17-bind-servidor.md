@@ -39,3 +39,9 @@ não alcançaria o Zotero. Nenhuma configuração fechava as duas pontas.
   anteriores do repo: 4 mutantes mortos pelos testes — padrão trocado para
   `127.0.0.1`, `HOST` do ambiente ignorado na config, servidor ignorando
   `config.serverHost` e CLI sem o parse do `--host`.
+
+## Entrega
+
+Implementado neste ciclo: `serverHost` em `src/config.js`, resolução em
+`src/server.js` e `--host` na CLI, com a suíte em 89/89 e a prova dupla de
+bind registrada no laudo do ticket #44.

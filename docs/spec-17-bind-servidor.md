@@ -36,4 +36,6 @@ não alcançaria o Zotero. Nenhuma configuração fechava as duas pontas.
 - Prova dupla de bind registrada no laudo do ticket: responde em
   `127.0.0.1:3001` e não responde pelo IP da rede, com `HOST=127.0.0.1`.
 - Mutação manual do diff (o `cccp mutate` é Rust-only), como nas entregas
-  anteriores do repo.
+  anteriores do repo: 4 mutantes mortos pelos testes — padrão trocado para
+  `127.0.0.1`, `HOST` do ambiente ignorado na config, servidor ignorando
+  `config.serverHost` e CLI sem o parse do `--host`.

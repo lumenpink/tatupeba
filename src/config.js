@@ -52,6 +52,10 @@ export function getConfig() {
   const serverToken =
     process.env.TATUPEBA_TOKEN || localEnv.TATUPEBA_TOKEN || userConfig.serverToken || '';
 
+  // Host de bind do servidor HTTP (spec-17, #44): padrao historico 0.0.0.0
+  // (todas as interfaces); no obizero a virada usa HOST=127.0.0.1.
+  const serverHost = process.env.HOST || localEnv.HOST || userConfig.serverHost || '0.0.0.0';
+
   const zoteroStorageDir =
     process.env.ZOTERO_STORAGE_DIR ||
     localEnv.ZOTERO_STORAGE_DIR ||
@@ -89,6 +93,7 @@ export function getConfig() {
   return {
     zoteroLocalUrl,
     serverToken,
+    serverHost,
     obsidianRefsDir: referencesDirs[0],
     referencesDirs,
     zoteroStorageDir,

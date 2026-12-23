@@ -65,8 +65,11 @@ describe('CI unica no GitHub (ticket #43)', () => {
   it('todos os jobs do espelho têm a guarda de server_url', () => {
     const texto = espelho();
     for (const job of ['test', 'publish-image', 'notify']) {
+      const bloco = blocoJob(texto, job);
+      const condicao = bloco.split('\n').find((l) => l.trim().startsWith('if:'));
+      assert.ok(condicao, `job ${job} precisa de condição if:`);
       assert.ok(
-        blocoJob(texto, job).includes("if: github.server_url == 'https://github.com'"),
+        condicao.includes("github.server_url == 'https://github.com'"),
         `job ${job} precisa da guarda contra o fallback da Forgejo`
       );
     }

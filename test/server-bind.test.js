@@ -3,8 +3,8 @@ import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { networkInterfaces } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { getConfig } from '../src/config.js';
 import { startServer } from '../src/server.js';
 
@@ -47,7 +47,8 @@ describe('bind do servidor HTTP (#44, spec-17)', () => {
   const savedHost = process.env.HOST;
 
   afterEach(async () => {
-    if (savedHost === undefined) delete process.env.HOST;
+    if (savedHost === undefined)
+      process.env.HOST = ''; // vazio = ausente na resolucao (falsy)
     else process.env.HOST = savedHost;
     while (children.length) children.pop().kill('SIGKILL');
     while (servers.length) {
@@ -57,7 +58,7 @@ describe('bind do servidor HTTP (#44, spec-17)', () => {
   });
 
   it('config: sem HOST configurado, serverHost padrao e 0.0.0.0', () => {
-    delete process.env.HOST;
+    process.env.HOST = '';
     assert.equal(getConfig().serverHost, '0.0.0.0');
   });
 
@@ -90,7 +91,7 @@ describe('bind do servidor HTTP (#44, spec-17)', () => {
   });
 
   it('sem nenhuma opcao, o default segue amarrado em 0.0.0.0 (todas as interfaces)', async () => {
-    delete process.env.HOST;
+    process.env.HOST = '';
     const server = startServer({ port: 3983, silent: true });
     servers.push(server);
     await new Promise((resolve) => server.once('listening', resolve));
@@ -105,7 +106,6 @@ describe('bind do servidor HTTP (#44, spec-17)', () => {
     const ext = externalAddress();
     if (!ext) return t.skip('sem interface externa nesta maquina');
     const childEnv = { ...process.env, HOST: '' };
-    delete childEnv.NODE_USE_ENV_PROXY;
     const child = spawn(
       process.execPath,
       ['bin/tatupeba.js', 'serve', '--host', '127.0.0.1', '--port', '3984'],

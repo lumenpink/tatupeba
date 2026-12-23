@@ -29,7 +29,7 @@ function blocoJob(texto, job) {
   assert.notEqual(inicio, -1, `job ${job} ausente no workflow`);
   let fim = linhas.length;
   for (let i = inicio + 1; i < linhas.length; i++) {
-    if (/^  [a-z][a-z0-9-]*:\s*$/.test(linhas[i])) {
+    if (/^ {2}[a-z][a-z0-9-]*:\s*$/.test(linhas[i])) {
       fim = i;
       break;
     }
@@ -102,18 +102,12 @@ describe('CI unica no GitHub (ticket #43)', () => {
       'nome da imagem deriva de github.repository'
     );
     assert.ok(job.includes('packages: write'), 'publish-image pede packages: write');
-    assert.ok(
-      job.includes('secrets.GITHUB_TOKEN'),
-      'login no GHCR usa o GITHUB_TOKEN do run'
-    );
+    assert.ok(job.includes('secrets.GITHUB_TOKEN'), 'login no GHCR usa o GITHUB_TOKEN do run');
     assert.ok(job.includes('docker build'), 'publish-image builda a imagem');
     assert.ok(job.includes('docker push'), 'publish-image empurra a imagem');
     assert.ok(job.includes('VERSION'), 'tags derivam do VERSION do commit');
     assert.ok(job.includes(':latest'), 'publica também a tag latest');
-    assert.ok(
-      job.includes("github.ref == 'refs/heads/main'"),
-      'publish-image só roda da main'
-    );
+    assert.ok(job.includes("github.ref == 'refs/heads/main'"), 'publish-image só roda da main');
     assert.ok(
       job.includes("startsWith(github.ref, 'refs/tags/v')"),
       'publish-image também roda de tag v*'
@@ -125,10 +119,7 @@ describe('CI unica no GitHub (ticket #43)', () => {
     assert.ok(job.includes('needs: [test, publish-image]'), 'notify é a fase final');
     assert.ok(job.includes('id-token: write'), 'notify pede o token OIDC efêmero');
     assert.ok(job.includes('vars.GOSSNAB_URL'), 'endpoint vem de variável do repo');
-    assert.ok(
-      job.includes('vars.GOSSNAB_AUDIENCE'),
-      'audiência vem de variável do repo'
-    );
+    assert.ok(job.includes('vars.GOSSNAB_AUDIENCE'), 'audiência vem de variável do repo');
     const variaveis = job.match(/vars\.[A-Z_]+/g) || [];
     for (const variavel of variaveis) {
       assert.ok(
@@ -137,10 +128,7 @@ describe('CI unica no GitHub (ticket #43)', () => {
       );
     }
     assert.ok(job.includes('ci_ready'), 'notify emite o evento ci_ready');
-    assert.ok(
-      job.includes('type: "image"'),
-      'manifesto inclui o descritor da imagem publicada'
-    );
+    assert.ok(job.includes('type: "image"'), 'manifesto inclui o descritor da imagem publicada');
     assert.ok(
       job.includes('needs.publish-image.outputs'),
       'descritor vem das saídas do publish-image'

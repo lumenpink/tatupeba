@@ -104,3 +104,10 @@ removida do `publish-image`; nome da imagem hardcoded no lugar de
 `GITHUB_TOKEN`; audiência do notify fora das variáveis do repo (este
 exigiu fortalecer a asserção: toda referência `vars.*` do job
 `notify` deve ser `GOSSNAB_URL` ou `GOSSNAB_AUDIENCE`).
+
+Registro do ciclo (ticket #43): a migração foi entregue em PR na
+Gambi; o aceite pleno — a imagem publicada a partir da `main` — só se
+cumpre após o merge, quando o primeiro push pra `main` disparar o
+`publish-image` e o `notify`. Até lá, a prova deste contrato é o run
+do GitHub no head do PR (checks verdes; publish e notify pulados por
+desenho fora de push pra `main`/tag).

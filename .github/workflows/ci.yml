@@ -1,11 +1,14 @@
-# Espelho de checks pro GitHub Actions.
+# Workflow unico de CI: checks + publicacao da imagem + notify.
 # Contrato: docs/ci-e-espelho-github.md
-# Canonico (Gambi): .forgejo/workflows/ci.yml — este arquivo espelha
-# SOMENTE os passos de verificacao do job `test` de la, na mesma imagem
-# hermetica publicada no GHCR. Os jobs de publish/CD do canonico (com
-# credenciais internas da fabrica) nao rodam aqui: publicacao e CD
-# continuam exclusivos de casa.
-name: CI (checks)
+# A forja canonica e a Gambi; o GitHub e espelho e executor de toda a
+# CI (ticket #43, desenho fechado da fabrica em 2026-12-23): checks,
+# build e publicacoes rodam aqui, inclusive conteineres; em casa e so
+# entrega (Kombinat, sob despacho do Gossnab). Desacoplado: nome da
+# imagem derivado do proprio repo (github.repository), login no GHCR
+# com o GITHUB_TOKEN do run, notify por OIDC efemero com endpoint e
+# audiencia por variaveis do repo — nenhum endereco da infra da dona
+# hardcoded e nenhum segredo nomeado da fabrica.
+name: CI
 
 on:
   push:
@@ -13,11 +16,15 @@ on:
     tags: ["v*"]
   pull_request:
     branches: ["main"]
+  workflow_dispatch:
 
 env:
   # So o no_proxy minusculo: o GitHub rejeita o workflow inteiro quando
   # no_proxy e NO_PROXY aparecem juntos no mesmo mapa env.
   no_proxy: "localhost,127.0.0.1,::1"
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -58,3 +65,79 @@ jobs:
             cccp hook -i || true
             cccp check --strict || true
           fi
+
+  publish-image:
+    name: "Container — Build & Publish (GHCR)"
+    # Guarda + so publica de main/tag v*, em push ou dispatch manual.
+    if: github.server_url == 'https://github.com' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.img.outputs.image }}
+      version: ${{ steps.img.outputs.version }}
+    steps:
+      - name: "Checkout repository"
+        uses: actions/checkout@v4
+
+      - name: "Compute image tags (repo-derived)"
+        id: img
+        run: |
+          VERSION=$(head -n 1 VERSION | cut -d'+' -f1 | tr -d ' \r\n')
+          echo "image=ghcr.io/${{ github.repository }}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: "Log in to GHCR"
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: "Build image"
+        run: |
+          docker build \
+            -t "${{ steps.img.outputs.image }}:${{ steps.img.outputs.version }}" \
+            -t "${{ steps.img.outputs.image }}:latest" \
+            -f ./Dockerfile .
+
+      - name: "Push image to GHCR"
+        run: |
+          docker push "${{ steps.img.outputs.image }}:${{ steps.img.outputs.version }}"
+          docker push "${{ steps.img.outputs.image }}:latest"
+
+  notify:
+    # Fase final canonica: avisa o Gossnab uma unica vez por
+    # (repo, SHA), com o manifesto ci_ready incluindo o descritor da
+    # imagem. Autenticacao pelo token OIDC efemero do run (nenhum
+    # segredo de notify no repo) e endpoint/audiencia por variavel do
+    # repo: sem as variaveis, o job e pulado como verde.
+    name: "Notify Gossnab (ci_ready)"
+    needs: [test, publish-image]
+    if: success() && github.server_url == 'https://github.com' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.GOSSNAB_URL != '' && vars.GOSSNAB_AUDIENCE != ''
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: "Build Manifest"
+        run: |
+          jq -n --arg repo "${{ github.repository }}" --arg sha "${{ github.sha }}" \
+            --arg image "${{ needs.publish-image.outputs.image }}" \
+            --arg version "${{ needs.publish-image.outputs.version }}" \
+            '{repo: $repo, sha: $sha, artifacts: [{type: "image", name: $image, version: $version, location: ($image + ":" + $version)}]}' \
+            > ci-manifest.json
+          cat ci-manifest.json
+
+      - name: "Notify Gossnab (ci_ready)"
+        run: |
+          token=$(gh api --method POST "/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/oidc-token" -f audience="${{ vars.GOSSNAB_AUDIENCE }}" --jq .value 2>/dev/null || true)
+          if [ -z "$token" ]; then
+            token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${{ vars.GOSSNAB_AUDIENCE }}" | jq -r .value)
+          fi
+          curl -fsS -X POST "${{ vars.GOSSNAB_URL }}/api/v1/webhooks/github" \
+            -H "X-GitHub-Event: ci_ready" \
+            -H "Authorization: Bearer $token" \
+            -H "Content-Type: application/json" \
+            --data-binary @ci-manifest.json

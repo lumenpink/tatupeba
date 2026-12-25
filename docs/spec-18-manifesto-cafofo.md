@@ -284,6 +284,14 @@ cafofo#145; a ingestão deste pacote é o aceite do consumidor, tatupeba#50.)
 }
 ```
 
+## Entrega
+
+Entregue neste ciclo: esta spec como documento permanente do padrão.
+Consumidores e conversores passam a referenciá-la: o consumidor de
+referência é o tatupeba (ticket #50) e o primeiro conversor é o
+BibTeX → manifesto (cafofo#145), cujo aceite é o lote ACT 074/2026
+inteiro convertido neste formato.
+
 Nota sobre o exemplo: as tags foram normalizadas pra minúsculas sem acentos
 e com hífen no lugar de espaços (a forma que a biblioteca usa na busca); as
 `keywords` originais do BibTeX ficam preservadas verbatim no `raw` de cada
